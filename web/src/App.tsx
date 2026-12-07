@@ -23,7 +23,7 @@ const tabOf = (n: string) => ({ offer: 'feed', deal: 'chats', product: 'me', sig
 
 // #signin/<route> signs in, then lands on <route> (links from the home page use this).
 // Someone who has already signed up goes to their profile instead.
-const WHY: Record<string, string> = { 'plus/social': 'Join the squad', plus: 'List a product' };
+const WHY: Record<string, string> = { feed: 'Get started', 'plus/social': 'Join the squad', plus: 'List a product' };
 
 export default function App() {
   const r = useRoute();

@@ -32,6 +32,18 @@ app.use('*', async (c, next) => {
   await next();
 });
 const user = (c) => c.get('user') || null;
+
+// the home page is for people who are not in yet: anyone signed in goes into the app,
+// to their profile if they have signed up as a seller or creator, otherwise to the feed
+app.get('/', homeOrApp);
+app.get('/index.html', homeOrApp);
+async function homeOrApp(c) {
+  const u = user(c);
+  if (!u) return c.env.ASSETS.fetch(c.req.raw);
+  const done = await c.env.DB.prepare('SELECT 1 FROM sellers WHERE user_id = ?1 UNION SELECT 1 FROM marketers WHERE user_id = ?1 LIMIT 1').bind(u.id).first();
+  c.header('Cache-Control', 'no-store');
+  return c.redirect(done ? '/app/#me' : '/app/#feed', 302);
+}
 const needUser = (c) => { const u = user(c); if (!u) throw new HttpError(401, 'sign in first', 'signin'); return u; };
 const needAdmin = (c) => { const u = needUser(c); if (u.role !== 'admin') throw new HttpError(403, 'admins only'); return u; };
 class HttpError extends Error { constructor(status, msg, code) { super(msg); this.status = status; this.code = code; } }
