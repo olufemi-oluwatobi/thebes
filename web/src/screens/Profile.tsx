@@ -62,7 +62,7 @@ export default function Profile() {
         <Avatar name={u.name} size={76} />
         <div className="min-w-0">
           <h1 className="flex items-center gap-2 [overflow-wrap:anywhere] font-display text-[26px] uppercase leading-[1.05]">{u.name}{u.verified && <Verified />}</h1>
-          <p className="mt-1 [overflow-wrap:anywhere] text-[14px] text-ink-soft">{u.email}</p>
+          <p data-private className="mt-1 [overflow-wrap:anywhere] text-[14px] text-ink-soft">{u.email}</p>
         </div>
       </section>
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-ink-soft">{facts.map(([i, l]) => <li key={l} className="flex items-center gap-1.5">{i}{l}</li>)}</ul>

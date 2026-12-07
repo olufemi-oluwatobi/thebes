@@ -32,7 +32,8 @@ export default function Admin() {
   const act: Act = async (path, body, msg) => { const r = await a.run(() => api(path, { method: 'POST', body: body || {} })); if (r && msg) a.toast(msg); return r; };
   return (
     <Page crumb="Admin">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+      {/* never recorded: people's details, bank accounts and money live here */}
+      <div className="ph-no-capture mx-auto flex w-full max-w-6xl flex-col gap-5">
         <h1 className="font-display text-[40px] uppercase leading-[.95] sm:text-[52px]">Console<br /><span className="font-italic text-[30px] normal-case italic text-ink-soft">run the squad.</span></h1>
         <Tabs value={sec} onChange={setSec} items={SECTIONS} />
         {sec === 'overview' && <Overview go={setSec} />}

@@ -18,6 +18,7 @@ const PAGE = 50;
 
 export function squadRoutes(app, h) {
   const { needUser, needAdmin, fail, uid, now, json, HttpError } = h;
+  const track = h.track || (() => {}); // product analytics (PostHog), off when not set up
   const DB = (c) => c.env.DB;
   const no = (status, msg, code) => { throw new HttpError(status, msg, code); };
   const body = async (c) => { const b = await c.req.json().catch(() => null); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; };
@@ -1084,6 +1085,7 @@ export function squadRoutes(app, h) {
     }
     if (job && !(await DB(c).prepare('SELECT 1 FROM wallet_entries WHERE id = ?').bind(eid).first()))
       no(402, `your wallet needs ${(job + fee) / 100} ${cur} to take on this creator`, 'insufficient_funds');
+    track(c, u.id, 'deal started', { relationship_id: rid, offer_id: i.offer_id, side: 'seller' });
     return c.json({ interest: interestOut(await DB(c).prepare('SELECT * FROM interests WHERE id = ?').bind(id).first()), relationship: relOut(await DB(c).prepare('SELECT * FROM relationships WHERE id = ?').bind(rid).first()) }, 201);
   });
 
@@ -1352,25 +1354,27 @@ export function squadRoutes(app, h) {
   const fmtMoney = (cents, cur) => (cur === 'NGN' ? '₦' : cur === 'USD' ? '$' : cur + ' ') + (cents / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 });
   /** a listing pays once, when it first goes live: a free listing if the person has one, else the price from their wallet. Throws 402 if neither. */
   async function payForListing(c, o, u, prefix) {
-    if (o.listing_paid_at) return;
+    if (o.listing_paid_at) return null;
     const t = now(), prices = listingPrices(c.env);
     const cur = prices[o.currency] != null ? o.currency : 'USD', price = prices[cur];
     const cid = uid('lc');
+    const paid = (how, cents, cc) => { track(c, u.id, 'listing published', { offer_id: o.id, paid_with: how, currency: cc, amount: cents / 100, revenue: cents / 100 }); return how; };
     // 1. a free listing, if there is one left
     await DB(c).batch([
       DB(c).prepare(`INSERT INTO listing_credits (id, user_id, delta, reason, offer_id, created_at) SELECT ?, ?, -1, 'Listing published', ?, ?
         WHERE (SELECT COALESCE(SUM(delta), 0) FROM listing_credits WHERE user_id = ?) > 0 AND EXISTS (SELECT 1 FROM offers WHERE id = ? AND listing_paid_at IS NULL)`).bind(cid, u.id, o.id, t, u.id, o.id),
       DB(c).prepare(`UPDATE offers SET listing_paid_at = ?, listing_paid_with = 'credit', listing_charge_cents = 0 WHERE id = ? AND listing_paid_at IS NULL AND EXISTS (SELECT 1 FROM listing_credits WHERE id = ?)`).bind(t, o.id, cid)]);
-    if ((await DB(c).prepare('SELECT listing_paid_at FROM offers WHERE id = ?').bind(o.id).first()).listing_paid_at) return;
+    if ((await DB(c).prepare('SELECT listing_paid_at FROM offers WHERE id = ?').bind(o.id).first()).listing_paid_at) return paid('credit', 0, cur);
     // 2. the price, from the wallet in that currency
-    if (!price) { await DB(c).prepare(`UPDATE offers SET listing_paid_at = ?, listing_paid_with = 'wallet', listing_charge_cents = 0 WHERE id = ? AND listing_paid_at IS NULL`).bind(t, o.id).run(); return; }
+    if (!price) { await DB(c).prepare(`UPDATE offers SET listing_paid_at = ?, listing_paid_with = 'wallet', listing_charge_cents = 0 WHERE id = ? AND listing_paid_at IS NULL`).bind(t, o.id).run(); return paid('wallet', 0, cur); }
     const eid = uid('we');
     await DB(c).batch([
       DB(c).prepare(`INSERT INTO wallet_entries (id, user_id, currency, amount_cents, kind, ref_id, note, created_by, created_at)
         SELECT ?, ?, ?, ?, 'fee', ?, 'Listing fee', ?, ? WHERE (SELECT COALESCE(SUM(amount_cents), 0) FROM wallet_entries WHERE user_id = ? AND currency = ?) >= ? AND EXISTS (SELECT 1 FROM offers WHERE id = ? AND listing_paid_at IS NULL)`)
         .bind(eid, u.id, cur, -price, o.id, u.id, t, u.id, cur, price, o.id),
       DB(c).prepare(`UPDATE offers SET listing_paid_at = ?, listing_paid_with = 'wallet', listing_charge_cents = ? WHERE id = ? AND listing_paid_at IS NULL AND EXISTS (SELECT 1 FROM wallet_entries WHERE id = ?)`).bind(t, price, o.id, eid)]);
-    if ((await DB(c).prepare('SELECT listing_paid_at FROM offers WHERE id = ?').bind(o.id).first()).listing_paid_at) return;
+    if ((await DB(c).prepare('SELECT listing_paid_at FROM offers WHERE id = ?').bind(o.id).first()).listing_paid_at) return paid('wallet', price, cur);
+    track(c, u.id, 'listing fee due', { offer_id: o.id, currency: cur, amount: price / 100 });
     throw Object.assign(new HttpError(402, `${prefix}Publishing a listing costs ${fmtMoney(price, cur)}. Top up your ${cur} wallet to publish it.`, 'listing_fee_due'), { extra: { currency: cur, amount_cents: price, offer_id: o.id } });
   }
   app.get('/api/squad/listing', async (c) => { const u = needUser(c); return c.json({ free_left: await creditsOf(c, u.id), prices: listingPrices(c.env) }); });
@@ -1390,11 +1394,12 @@ export function squadRoutes(app, h) {
   // ---------- top-ups through Bachs: the webhook credits the wallet, once ----------
   const creditTopup = async (c, tp, by) => {
     const t = now(), eid = uid('we');
-    await DB(c).batch([
+    const res = await DB(c).batch([
       DB(c).prepare(`UPDATE topups SET status = 'credited', decided_by = ?, decided_at = ? WHERE id = ? AND status = 'pending'`).bind(by, t, tp.id),
       DB(c).prepare(`INSERT INTO wallet_entries (id, user_id, currency, amount_cents, kind, ref_id, note, created_by, created_at) SELECT ?, ?, ?, ?, 'topup', ?, ?, ?, ?
         WHERE NOT EXISTS (SELECT 1 FROM wallet_entries WHERE kind = 'topup' AND ref_id = ?) AND EXISTS (SELECT 1 FROM topups WHERE id = ? AND status = 'credited')`)
         .bind(eid, tp.user_id, tp.currency, tp.amount_cents, tp.id, 'Top-up ' + tp.reference, by, t, tp.id, tp.id)]);
+    if (res[1]?.meta?.changes) track(c, tp.user_id, 'wallet topped up', { topup_id: tp.id, currency: tp.currency, amount: tp.amount_cents / 100, method: tp.provider ? 'checkout' : 'bank transfer' });
   };
   app.post('/api/payments/bachs/webhook', async (c) => {
     const pv = provider(c.env); if (!pv) no(404, 'not found', 'not_found');
@@ -1471,7 +1476,9 @@ export function squadRoutes(app, h) {
     await DB(c).batch([
       DB(c).prepare(`UPDATE payouts SET status = 'paid', decided_by = ?, decided_at = ?, note = COALESCE(?, note) WHERE batch_id = ? AND status = 'requested'`).bind(a.id, t, note, id),
       DB(c).prepare(`UPDATE payout_batches SET status = 'paid', paid_by = ?, paid_at = ?, note = COALESCE(?, note) WHERE id = ? AND status = 'open'`).bind(a.id, t, note, id)]);
-    return c.json({ batch: batchOut(await DB(c).prepare(`${BATCH_SQL} WHERE b.id = ?`).bind(id).first()) });
+    const done = batchOut(await DB(c).prepare(`${BATCH_SQL} WHERE b.id = ?`).bind(id).first());
+    track(c, a.id, 'payout batch paid', { batch_id: id, currency: done.currency, count: done.count, amount: done.total_cents / 100 });
+    return c.json({ batch: done });
   });
   // take one withdrawal out of an open batch (it waits for the next one)
   app.post('/api/admin/squad/payout-batches/:id/remove/:payout', async (c) => {
@@ -1519,6 +1526,7 @@ export function squadRoutes(app, h) {
         no(e.status || 502, e.message || 'checkout could not start', e.code || 'provider_error');
       }
     }
+    track(c, u.id, 'top-up started', { topup_id: id, currency: cur, amount: amount / 100, method: pv ? 'checkout' : 'bank transfer' });
     return c.json({ topup: { id, currency: cur, amount_cents: amount, reference: ref, status: 'pending', provider: pv ? 'bachs' : null, created_at: t }, checkout_url }, 201);
   });
   app.post('/api/squad/wallet/topups/:id/cancel', async (c) => {
@@ -1541,6 +1549,7 @@ export function squadRoutes(app, h) {
       DB(c).prepare(`INSERT INTO payouts (id, user_id, currency, amount_cents, method, details, created_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM wallet_entries WHERE id = ?)`).bind(id, u.id, cur, amount, method, details, t, eid),
     ]);
     if (!(await DB(c).prepare('SELECT 1 FROM payouts WHERE id = ?').bind(id).first())) no(402, 'your wallet does not have that much', 'insufficient_funds');
+    track(c, u.id, 'withdrawal requested', { payout_id: id, currency: cur, amount: amount / 100, method });
     return c.json({ payout: { id, currency: cur, amount_cents: amount, method, status: 'requested', created_at: t } }, 201);
   });
 

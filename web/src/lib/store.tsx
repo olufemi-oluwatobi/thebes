@@ -1,6 +1,7 @@
 // App state backed by the Worker API (/api/squad/*). Screens read S and call actions on `a`; they never fetch directly.
 import { createContext, useContext, useMemo, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { api, qs, ApiError } from './api';
+import { startAnalytics, identify, resetAnalytics, track } from './analytics';
 import { kindOf, kindFromCategory, platName } from './data';
 import { coverImage } from '../ui/Cover';
 import type {
@@ -87,10 +88,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       const me = await api<ApiMe>('/squad/me');
       patch((s) => { s.auth = 'in'; s.me = me; if (!s.roleSet) s.role = me.seller && !me.marketer ? 'seller' : 'marketer'; });
+      identify({ id: me.user.id, email: me.user.email, name: me.user.display_name }, { is_seller: !!me.seller, is_creator: !!me.marketer, socials: me.socials?.length || 0, free_listings_left: me.listing?.free_left });
       return me;
     } catch { patch((s) => { s.auth = 'out'; s.me = null; }); return null; }
   }, [patch]);
-  useEffect(() => { loadMe(); }, [loadMe]);
+  useEffect(() => { startAnalytics(); loadMe(); }, [loadMe]);
 
   const a = useMemo(() => buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProducts }), [S.me, S.role, S.auth, patch, toast, run, loadMe]);
 
@@ -110,6 +112,7 @@ function buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProduct
     if (!(e instanceof ApiError) || e.code !== 'listing_fee_due') return false;
     const d = e.data as { currency?: string; amount_cents?: number; offer_id?: string };
     try { sessionStorage.setItem('gs_wallet_for', JSON.stringify({ offer: d.offer_id || '', title, back, need: d.amount_cents || 0, cur: d.currency || 'USD', publish: true })); } catch { /* storage off */ }
+    track('listing fee shown', { currency: d.currency, amount: (d.amount_cents || 0) / 100 });
     toast(e.message); location.hash = 'topup';
     return true;
   };
@@ -132,7 +135,7 @@ function buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProduct
       try { return await api('/auth/start', { method: 'POST', body: { email } }); }
       catch (err) { const e = err as ApiError; toast(e.status === 503 ? "Sign-in emails aren't switched on yet. Please try again soon." : e.status === 502 ? "We couldn't send the email. " + ((e.message.match(/\((.*)\)$/) || [])[1] || "Check the address and try again.") : e.message); return null; }
     },
-    async signOut() { await run(() => api('/auth/signout', { method: 'POST' })); location.hash = 'feed'; location.reload(); },
+    async signOut() { await run(() => api('/auth/signout', { method: 'POST' })); resetAnalytics(); location.hash = 'feed'; location.reload(); },
     async setupProfile(kind: Role, f: ProfileForm) {
       const ok = await run(async () => {
         if (f.name) await api('/squad/me', { method: 'PATCH', body: { display_name: f.name } });

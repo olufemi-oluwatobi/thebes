@@ -9,7 +9,7 @@
     "directory": "public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/", "/index.html", "/api/*", "/s/*", "/play/*", "/files/*", "/auth/*"]
+    "run_worker_first": ["/", "/index.html", "/ingest/*", "/api/*", "/s/*", "/play/*", "/files/*", "/auth/*"]
   },
   "d1_databases": [{ "binding": "DB", "database_name": "thebes", "database_id": "518aab82-fa35-4f59-8734-8d80be609848", "migrations_dir": "db/migrations" }],
   // wrangler r2 bucket create thebes-files
@@ -41,6 +41,10 @@
     "JOB_FEE_BPS": "0",
     // Wallet top-ups by card, bank transfer and mobile money through Bachs (secrets BACHS_SECRET_KEY, BACHS_WEBHOOKS_SECRET;
     // webhook URL https://gorillasquad.xyz/api/payments/bachs/webhook). Without the secret key, top-ups fall back to bank transfer.
+    // Product analytics, session replay and heatmaps (PostHog). The project key is public (phc_...); empty = off.
+    // The browser sends through /ingest on this Worker. POSTHOG_HOST: https://us.i.posthog.com or https://eu.i.posthog.com
+    "POSTHOG_KEY": "",
+    "POSTHOG_HOST": "https://us.i.posthog.com",
     "PAYMENTS_MODE": "bachs",
     "BACHS_API_BASE": "https://api.bachs.io"
   },

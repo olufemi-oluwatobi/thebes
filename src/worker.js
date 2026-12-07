@@ -6,6 +6,7 @@ import WORDS_TXT from '../vendor/godtongue/web/games/words5.txt';
 import { squadRoutes } from './squad-routes.js';
 import { trackingRoutes, trackSweep } from './tracking.js';
 import { clerkConfig, verifyClerkToken } from './clerk-auth.js';
+import { analyticsConfig, analyticsProxy, track } from './analytics.js';
 
 const WORDS = new Set(WORDS_TXT.split('\n').map((w) => w.trim()).filter(Boolean));
 const app = new Hono();
@@ -122,6 +123,7 @@ async function startSession(c, email, name) {
     u = { id: uid('u') };
     await DB.prepare('INSERT INTO users (id, email, handle, role, verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(u.id, email, handle, admins.includes(email) ? 'admin' : 'user', t, t, t).run();
+    track(c, u.id, 'user signed up', { $set: { email }, $set_once: { first_seen: new Date(t).toISOString() } });
   } else if (admins.includes(email) && u.role !== 'admin') await DB.prepare("UPDATE users SET role = 'admin' WHERE id = ?").bind(u.id).run();
   // this device's plays become the user's, if the user has none yet
   const dev = getCookie(c, 'td');
@@ -136,7 +138,8 @@ async function startSession(c, email, name) {
 }
 
 // ---------- sign in with Clerk ----------
-app.get('/api/auth/config', async (c) => c.json({ clerk: await clerkConfig(c.env, new URL(c.req.url).origin) }));
+app.get('/api/auth/config', async (c) => c.json({ clerk: await clerkConfig(c.env, new URL(c.req.url).origin), analytics: analyticsConfig(c.env) }));
+analyticsProxy(app);
 app.post('/api/auth/clerk', async (c) => {
   const { token } = await c.req.json().catch(() => ({}));
   const origins = [...new Set([new URL(c.req.url).origin, c.env.APP_URL && new URL(c.env.APP_URL).origin, 'https://www.gorillasquad.xyz'].filter(Boolean))];
@@ -860,7 +863,7 @@ app.post('/api/admin/reports/:id', async (c) => {
 // tracking first: its admin paths would otherwise be taken by the generic /api/admin/squad/:kind routes
 // creator links (/s/<code>), store sales, and the timer that pays what is due (see src/tracking.js)
 trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError });
-squadRoutes(app, { needUser, needAdmin, fail, uid, now, json, HttpError });
+squadRoutes(app, { needUser, needAdmin, fail, uid, now, json, HttpError, track });
 
 app.all('/api/*', (c) => fail(c, 404, 'no such endpoint'));
 

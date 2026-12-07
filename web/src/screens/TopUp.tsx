@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { money, SYM } from '../lib/data';
 import { Page, PageTitle, Card, Button, Input, Field, Ic, Rows, Segmented, cx } from '../ui/index';
 import { walletFor, type WalletFor } from './Applicant';
+import { track } from '../lib/analytics';
 
 type Cur = 'NGN' | 'USD';
 const PRESETS: Record<Cur, number[]> = { NGN: [300000, 1000000, 2500000, 5000000], USD: [800, 2500, 5000, 10000] };
@@ -31,7 +32,7 @@ export default function TopUp() {
     const r = await a.run(() => api<TopupRes>('/squad/wallet/topups', { method: 'POST', body: { amount_cents: cents, currency: cur, ...(method ? { method } : {}) } }));
     if (!r) return setBusy(false);
     if (why) afterTopup.set(why);
-    if (r.checkout_url) { location.href = r.checkout_url; return; } // Bachs' checkout page; it comes back to #wallet/paid-<id>
+    if (r.checkout_url) { track('checkout opened', { currency: cur, amount: cents / 100, for: why?.publish ? 'listing' : why?.who ? 'creator' : 'wallet' }, true); setTimeout(() => { location.href = r.checkout_url!; }, 150); return; } // Bachs' checkout page; it comes back to #wallet/paid-<id>
     setBusy(false); setBank(r.topup); a.loadWallet();
   };
 
