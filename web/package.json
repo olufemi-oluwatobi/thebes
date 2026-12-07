@@ -4,18 +4,24 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "build:single": "SINGLE=1 vite build --outDir dist-single"
+    "check": "tsc -p .",
+    "build": "tsc -p . && vite build",
+    "build:single": "tsc -p . && SINGLE=1 vite build --outDir dist-single"
   },
   "devDependencies": {
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.7.0",
     "postcss": "^8.5.33",
     "tailwindcss": "3.4",
+    "typescript": "^7.0.2",
     "vite": "^5.4.21",
     "vite-plugin-singlefile": "^2.3.4"
   },
   "dependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/libre-baskerville": "^5.3.0",
     "lucide-react": "^0.460.0",

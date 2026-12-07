@@ -4,26 +4,30 @@
 @import '@fontsource/inter/latin-700.css';
 @import '@fontsource/libre-baskerville/latin-400.css';
 @import '@fontsource/libre-baskerville/latin-700.css';
+@import '@fontsource/anton/latin-400.css';
+@import '@fontsource/instrument-serif/latin-400-italic.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 html,body,#root{height:100%}
-:root{color-scheme:light;
-  --army:38 51 31;--army-600:52 67 43;--onarmy:255 255 255;
-  --sage:203 214 168;--sage-50:244 247 234;--sage-100:233 238 216;--sage-200:220 229 189;--sage-700:94 122 46;
-  --cream-50:248 247 240;--cream-100:241 240 228;--cream-200:230 228 211;--cream-300:214 211 190;
-  --ink:31 42 25;--ink-soft:100 107 90;--ink-faint:141 147 132;--paper:255 255 255}
-:root.dark{color-scheme:dark;
+:root{color-scheme:dark;
+  /* green stays the brand colour; the surfaces are Listiegram's ink */
   --army:203 214 168;--army-600:185 198 144;--onarmy:18 26 14;
-  --sage:52 67 43;--sage-50:27 36 22;--sage-100:33 43 27;--sage-200:43 56 34;--sage-700:169 194 122;
-  --cream-50:14 19 11;--cream-100:28 36 23;--cream-200:39 48 32;--cream-300:56 67 47;
-  --ink:236 239 227;--ink-soft:167 174 155;--ink-faint:122 129 112;--paper:21 28 17}
+  --sage:38 48 33;--sage-50:24 30 22;--sage-100:31 39 27;--sage-200:46 58 38;--sage-700:183 204 140;
+  --cream-50:13 12 20;--cream-100:29 26 43;--cream-200:42 39 54;--cream-300:52 48 63;
+  --ink:244 241 234;--ink-soft:167 163 181;--ink-faint:117 113 138;--paper:21 19 30}
 body{background:rgb(var(--cream-50));color:rgb(var(--ink))}
-body{margin:0;overscroll-behavior:none;font-feature-settings:"cv11","ss01"}
+body{margin:0;overscroll-behavior:none;font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid rgb(var(--army));outline-offset:2px}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none}
 @layer components{
+  .sheet-in{animation:sheet .28s cubic-bezier(.2,.8,.2,1)}
+  .fade-in{animation:fade .25s ease-out}
+  .pop{animation:pop .3s cubic-bezier(.2,.9,.3,1.3)}
+  .foil{background:conic-gradient(from 200deg at 35% 40%,#ff9ad5,#ffd59a,#c9ff9e,#8fe9ff,#b9a4ff,#ff9ad5)}
+  .foil-text{background:conic-gradient(from 200deg at 35% 40%,#ff9ad5,#ffd59a,#c9ff9e,#8fe9ff,#b9a4ff,#ff9ad5);-webkit-background-clip:text;background-clip:text;color:transparent}
   .snap-feed{scroll-snap-type:y mandatory}
   .snap-feed>*{scroll-snap-align:start;scroll-snap-stop:always}
   .no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}
@@ -50,3 +54,7 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .g-star{transform-origin:50% 50%;animation:g-pop 2.4s cubic-bezier(.3,1.6,.5,1) infinite}
 @keyframes g-pop{0%,20%{transform:scale(0)}40%,85%{transform:scale(1)}100%{transform:scale(0)}}
 @media (prefers-reduced-motion:reduce){.g-ic *{animation:none!important;opacity:1!important}}
+@keyframes sheet{from{transform:translateY(40px);opacity:0}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{transform:scale(.9) translateY(8px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sheet-in,.fade-in,.pop{animation:none}}

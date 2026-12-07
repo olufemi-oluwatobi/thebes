@@ -815,7 +815,7 @@ export function squadRoutes(app, h) {
     if (q) { where.push('(o.title LIKE ? OR p.name LIKE ? OR p.description LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
     if (ctry) { where.push(`(json_extract(o.requirements, '$.countries') IS NULL OR EXISTS (SELECT 1 FROM json_each(o.requirements, '$.countries') WHERE value = ?))`); args.push(ctry); }
     if (before) { where.push('o.created_at < ?'); args.push(before); }
-    const rows = (await DB(c).prepare(`SELECT o.*, ${SPENT}, p.name product_name, p.description product_description, p.url product_url, p.category product_category, p.cover_media_id, a.r2_key image_key,
+    const rows = (await DB(c).prepare(`SELECT o.*, ${SPENT}, p.name product_name, p.description product_description, p.url product_url, p.category product_category, p.details product_details, p.cover_media_id, a.r2_key image_key,
         t.slug type_slug, t.name type_name, co.name company_name, co.is_verified company_verified, s.is_verified seller_verified,
         (SELECT COUNT(*) FROM relationships r WHERE r.offer_id = o.id AND r.status <> 'ended') active_relationships
       FROM offers o JOIN products p ON p.id = o.product_id JOIN sellers s ON s.id = p.seller_id JOIN offer_types t ON t.id = o.offer_type_id
@@ -829,7 +829,7 @@ export function squadRoutes(app, h) {
       UNION ALL SELECT offer_id, 'accepted' FROM relationships WHERE marketer_id = ?1 AND status <> 'ended'`).bind(m.id).all()).results.map((r) => [r.offer_id, r.status])) : new Map();
     let out = [];
     for (const r of rows) {
-      const extra = { product: { name: r.product_name, description: r.product_description, url: r.product_url, category: r.product_category, cover: r.cover_media_id ? mediaUrl(r.cover_media_id) : (r.image_key ? '/files/' + r.image_key : null), image: r.image_key ? '/files/' + r.image_key : null },
+      const extra = { product: { name: r.product_name, description: r.product_description, url: r.product_url, category: r.product_category, details: json(r.product_details, {}), cover: r.cover_media_id ? mediaUrl(r.cover_media_id) : (r.image_key ? '/files/' + r.image_key : null), image: r.image_key ? '/files/' + r.image_key : null },
         type: { slug: r.type_slug, name: r.type_name }, company: r.company_name ? { name: r.company_name, is_verified: !!r.company_verified } : null,
         seller_verified: !!r.seller_verified, active_relationships: r.active_relationships,
         full: r.max_relationships != null && r.active_relationships >= r.max_relationships, my_interest: mine.get(r.id) || null };
@@ -843,12 +843,12 @@ export function squadRoutes(app, h) {
   // the seller's own offers, all statuses, with counts
   app.get('/api/squad/seller/offers', async (c) => {
     const { s } = await asSeller(c);
-    const rows = (await DB(c).prepare(`SELECT o.*, ${SPENT}, p.name product_name, p.category product_category, p.cover_media_id, t.slug type_slug, t.name type_name,
+    const rows = (await DB(c).prepare(`SELECT o.*, ${SPENT}, p.name product_name, p.category product_category, p.details product_details, p.cover_media_id, t.slug type_slug, t.name type_name,
         (SELECT COUNT(*) FROM interests i WHERE i.offer_id = o.id AND i.status = 'pending') pending_interests,
         (SELECT COUNT(*) FROM relationships r WHERE r.offer_id = o.id AND r.status <> 'ended') active_relationships
       FROM offers o JOIN products p ON p.id = o.product_id JOIN offer_types t ON t.id = o.offer_type_id
       WHERE p.seller_id = ? AND o.is_deleted = 0 ORDER BY o.created_at DESC`).bind(s.id).all()).results;
-    return c.json({ offers: rows.map((r) => offerOut(r, { product: { name: r.product_name, category: r.product_category, cover: r.cover_media_id ? mediaUrl(r.cover_media_id) : null }, type: { slug: r.type_slug, name: r.type_name }, pending_interests: r.pending_interests, active_relationships: r.active_relationships })) });
+    return c.json({ offers: rows.map((r) => offerOut(r, { product: { name: r.product_name, category: r.product_category, details: json(r.product_details, {}), cover: r.cover_media_id ? mediaUrl(r.cover_media_id) : null }, type: { slug: r.type_slug, name: r.type_name }, pending_interests: r.pending_interests, active_relationships: r.active_relationships })) });
   });
 
   app.get('/api/squad/offers/:id', async (c) => {
