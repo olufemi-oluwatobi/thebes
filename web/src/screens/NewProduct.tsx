@@ -4,7 +4,8 @@ import { useStore, prodOf } from '../lib/store';
 import { go } from '../lib/router';
 import { KINDS, kindOf, SYM } from '../lib/data';
 import type { Details } from '../lib/types';
-import { Holo } from '../ui/holo';
+import { ListCard } from '../ui/ListCard';
+import { kindCard } from '../lib/cards';
 import { Page, PageTitle, Card, Rows, Button, Input, Textarea, Field, Pills, Select, Ic, ProductArt, Chip, Avatar, cx } from '../ui/index';
 import { Stepper, useGate, takeDraft, fileToData, dataToFile, factsOf, sellerReady, afterSeller, sellerDraft } from '../ui/wizard';
 import { CropSheet } from '../ui/crop';
@@ -74,9 +75,9 @@ export default function NewProduct({ kind }: { kind?: string } = {}) {
       <PageTitle h={titles[0]} p={titles[1]} />
       {st === 1 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-          {KINDS.map(([key, name, ex, icon]) => (
+          {KINDS.map(([key, name, ex]) => (
             <button key={key} onClick={() => set({ kind: key, step: 2 })} aria-pressed={P.kind === key} className="group flex min-w-0 flex-col gap-2 text-left">
-              <Holo icon={icon} size={0.46} cy={0.46} className={cx('aspect-[4/5] w-full rounded-2xl transition group-hover:-translate-y-0.5', P.kind === key && 'ring-2 ring-army ring-offset-2 ring-offset-cream-50')} />
+              <span className={cx('overflow-hidden rounded-2xl border border-cream-200 transition group-hover:border-ink-soft', P.kind === key && 'ring-2 ring-army ring-offset-2 ring-offset-cream-50')}><ListCard data={kindCard(key)} slide={{ type: 'intro' }} label={name} /></span>
               <span className="min-w-0"><span className="block truncate text-[14px] font-semibold">{name}</span><span className="block truncate text-[12px] text-ink-soft">{ex}</span></span>
             </button>))}
         </div>)}
@@ -97,7 +98,7 @@ export default function NewProduct({ kind }: { kind?: string } = {}) {
         <div className="flex max-w-2xl flex-col gap-6">
           <Card title="Cover image" sub="PNG, JPEG or WebP up to 5 MB. You'll frame it to fit the feed.">
             <label className={cx('relative grid aspect-[4/3] cursor-pointer place-items-center overflow-hidden rounded-2xl transition', P.img || P.sample ? '' : 'border-2 border-dashed border-cream-300 bg-paper hover:border-army/50')}>
-              {P.img ? <img src={P.img} alt="" className="h-full w-full object-cover" /> : P.sample && k ? <ProductArt p={{ category: k[4], art: k[3] }} fit={0.44} className="h-full w-full" /> : <span className="flex flex-col items-center gap-2 text-small text-ink-soft"><span className="grid h-12 w-12 place-items-center rounded-full bg-paper text-army"><Ic.Image /></span><b className="text-ink">Upload a cover</b><span>or drag it here</span></span>}
+              {P.img ? <img src={P.img} alt="" className="h-full w-full object-cover" /> : P.sample && k ? <ProductArt p={{ name: P.name || k[1], kind: k[0] }} className="h-full w-full" /> : <span className="flex flex-col items-center gap-2 text-small text-ink-soft"><span className="grid h-12 w-12 place-items-center rounded-full bg-paper text-army"><Ic.Image /></span><b className="text-ink">Upload a cover</b><span>or drag it here</span></span>}
               <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={e => file(e, 'cover')} />
             </label>
             {P.img ? <div className="mt-3 flex gap-4">{P.orig && <button type="button" className="inline-flex items-center gap-1.5 text-small font-semibold text-army hover:underline" onClick={() => P.orig && setCrop([{ file: P.orig, to: 'cover' }])}><Ic.Crop width="16" height="16" />Adjust framing</button>}<label className="inline-flex cursor-pointer items-center gap-1.5 text-small font-semibold text-army hover:underline"><Ic.Up width="16" height="16" />Replace<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={e => file(e, 'cover')} /></label></div>
@@ -126,7 +127,7 @@ export function ProductPreview({ p, company, video }: { p: PreviewProduct; compa
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-4">
-        <div className="relative overflow-hidden rounded-[20px]">{p.img ? <img src={p.img} alt="" className="aspect-[4/3] w-full object-cover" /> : <ProductArt p={{ category: p.category, art: kindOf(p.kind)[3] }} fit={0.44} className="aspect-[4/3] w-full" />}
+        <div className="relative overflow-hidden rounded-[20px]">{p.img ? <img src={p.img} alt="" className="aspect-[4/3] w-full object-cover" /> : <ProductArt p={{ name: p.name, kind: p.kind }} className="aspect-[4/3] w-full" />}
           {video && <span className="absolute bottom-4 left-4 inline-flex h-10 items-center gap-2 rounded-full bg-paper pl-1.5 pr-4 text-small font-semibold text-ink"><span className="grid h-7 w-7 place-items-center rounded-full bg-army text-onarmy"><Ic.Play width="12" height="12" /></span>Watch demo</span>}</div>
         {p.images.length > 1 && <div className="flex gap-3 overflow-x-auto">{p.images.map((u, i) => <img key={i} src={u} alt="" className="h-[72px] w-[96px] shrink-0 rounded-2xl object-cover" />)}</div>}
         <div><Chip>{kindOf(p.kind)[1]}</Chip><h2 className="mt-3 font-display text-[34px] uppercase leading-none">{p.name}</h2>{p.desc && <p className="mt-2 whitespace-pre-line text-body text-ink-soft">{p.desc}</p>}</div>

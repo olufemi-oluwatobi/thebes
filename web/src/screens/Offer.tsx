@@ -5,7 +5,9 @@ import { TYPES, money, FEE, GOALS, kindOf, platName } from '../lib/data';
 import type { Product, Terms } from '../lib/types';
 import { factsOf } from '../ui/wizard';
 import { Page, Card, Rows, Button, IconButton, Status, Chip, Ic, Avatar, Sheet, Verified, Empty, ProductArt } from '../ui/index';
-import { Gallery, Steps, Player } from '../ui/parts';
+import { Steps, Player } from '../ui/parts';
+import { CardPlayer } from '../ui/ListCard';
+import { offerCard } from '../lib/cards';
 
 const HOW: Record<string, [string, string][]> = {
   commission: [['Apply', 'Send a short note. The seller reviews it.'], ['Share your link', 'Promote it to your audience in your own words.'], ['Earn per sale', 'Each verified sale pays your commission.']],
@@ -68,7 +70,11 @@ export default function Offer({ id }: { id: string }) {
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6">
-          <Gallery p={o.cover ? { ...p, images: [o.cover, ...(p.images || []).filter(u => u !== o.cover)] } : p} onDemo={() => setDemo(true)} />
+          <div className="mx-auto w-full max-w-[360px]">
+            <CardPlayer data={offerCard(o, p)} />
+            <p className="mt-2 text-center text-[12px] text-ink-faint">Tap the card to see every slide. Share it as it is.</p>
+            {p.videoUrl && <Button tone="secondary" block className="mt-3" onClick={() => setDemo(true)}><Ic.Play width="14" height="14" />Watch the demo</Button>}
+          </div>
           <Card title={mine ? 'Your brief' : 'The brief'} sub={mine ? 'What creators are asked to do.' : 'What the seller wants you to do.'}>
             <p className="whitespace-pre-line text-body text-ink/90">{o.desc || ({ traffic: 'Share your link to ' + p.name + ' wherever your people are.', sales: 'Share your link with people who would buy ' + p.name + '.', newsletter: 'Get your people to subscribe to ' + p.name + '.', story: 'Feature ' + p.name + ' in a story and keep it up for 24 hours.', review: 'Film an honest review of ' + p.name + ' and post it.', attention: 'Post about ' + p.name + ' to your audience and share your link.', commission: 'Share your link with people who would buy ' + p.name + '.' }[o.type] || 'Introduce ' + p.name + ' to a company that needs it.')}</p>
             {o.files?.length > 0 && <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">{o.files.map(f => <a key={f.id} href={f.url} target="_blank" rel="noreferrer" className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-cream-100">{f.kind === 'image' ? <img src={f.url} alt="" className="h-full w-full object-cover" /> : <><video src={f.url} muted playsInline preload="metadata" className="h-full w-full object-cover" /><span className="absolute inset-0 grid place-items-center"><span className="grid h-8 w-8 place-items-center rounded-full bg-black/50 text-white"><Ic.Play width="12" height="12" /></span></span></>}</a>)}</div>}

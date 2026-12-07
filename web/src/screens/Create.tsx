@@ -3,8 +3,9 @@ import { useStore, prodOf } from '../lib/store';
 import { go } from '../lib/router';
 import { KINDS } from '../lib/data';
 import type { Product } from '../lib/types';
-import { Page, PageTitle, ProductArt } from '../ui/index';
-import { Holo } from '../ui/holo';
+import { Page, PageTitle } from '../ui/index';
+import { ListCard } from '../ui/ListCard';
+import { kindCard, productCard } from '../lib/cards';
 import NewProduct from './NewProduct';
 import NewListing from './NewListing';
 import NewSocial from './NewSocial';
@@ -38,7 +39,7 @@ function Start() {
           <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">
             {products.map(p => { const n = listings(p.id); return (
               <button key={p.id} onClick={() => go('plus/' + p.id)} className="w-[104px] flex-none text-left">
-                <ProductArt p={p} fit={0.5} className="aspect-[4/5] w-full rounded-xl" />
+                <span className="block overflow-hidden rounded-xl"><ListCard data={productCard(p, a.me?.company)} slide={{ type: 'intro' }} label={p.name} /></span>
                 <span className="mt-1.5 block truncate text-[12px] font-semibold">{p.name}</span>
                 <span className="block text-[11px] text-ink-soft">{n ? n + ' listing' + (n > 1 ? 's' : '') : 'No listings yet'}</span>
               </button>); })}
@@ -47,9 +48,9 @@ function Start() {
       )}
       <h2 className="mb-3 font-italic text-[26px] italic leading-none text-ink-soft">{products.length ? 'or add something new' : 'pick one to start'}</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-5">
-        {KINDS.map(([k, name, examples, icon]) => (
+        {KINDS.map(([k, name, examples]) => (
           <button key={k} onClick={() => start(k)} className="group flex min-w-0 flex-col gap-2 text-left">
-            <Holo icon={icon} size={0.46} cy={0.46} label={name} className="aspect-[4/5] w-full rounded-2xl transition group-hover:-translate-y-0.5" />
+            <span className="overflow-hidden rounded-2xl border border-cream-200 transition group-hover:border-ink-soft"><ListCard data={kindCard(k)} slide={{ type: 'intro' }} label={name} /></span>
             <span className="min-w-0">
               <span className="block truncate text-[14px] font-semibold">{name}</span>
               <span className="block truncate text-[12px] text-ink-soft">{examples}</span>

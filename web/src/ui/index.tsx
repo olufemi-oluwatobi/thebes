@@ -1,9 +1,9 @@
 // The design system: Listiegram's dark ink surfaces with Gorilla Squad green as the brand colour.
 // Fixed control heights: buttons 36/48/56, fields 48. Use these, never raw buttons or inputs.
 import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
-import { initials, iconOf } from '../lib/data';
+import { initials } from '../lib/data';
 import type { Toast as ToastT } from '../lib/types';
-import { Holo } from './holo';
+import { Cover } from './Cover';
 import * as Ic from './icons';
 export { Ic };
 export const cx = (...a: (string | false | null | undefined | 0)[]) => a.filter(Boolean).join(' ');
@@ -145,10 +145,10 @@ export const Tabs = <K extends string>({ value, onChange, items, className }: { 
     ))}
   </div>
 );
-/** a product's picture, or its kind's holo tile when there is none */
-export const ProductArt = ({ p, className, k, fit = 0.5 }: { p: { img?: string | null; kind?: string; art?: string; category?: string; name?: string }; className?: string; k?: string; fit?: number | string }) =>
+/** a product's picture, or a Listiegram made-up cover with its name when there is none */
+export const ProductArt = ({ p, className }: { p: { img?: string | null; kind?: string; name?: string; id?: string; category?: string; art?: string; company?: { name: string } | null }; className?: string; k?: string; fit?: number | string }) =>
   p.img ? <div className={cx('overflow-hidden', className)}><img src={p.img} alt="" className="h-full w-full object-cover" /></div>
-    : <Holo icon={k || iconOf(p)} size={typeof fit === 'number' ? fit : parseFloat(fit) / 100 * 0.7} className={className} />;
+    : <Cover name={p.name || 'Product'} sub={p.company?.name} kind={p.kind} seed={p.id} className={className} />;
 export const Empty = ({ icon, title, text, action }: { icon?: ReactNode; title: ReactNode; text?: ReactNode; action?: ReactNode }) => (
   <div className="flex flex-col items-center px-6 py-12 text-center">
     {icon && <span className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-cream-100 text-army">{icon}</span>}

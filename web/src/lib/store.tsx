@@ -2,7 +2,7 @@
 import { createContext, useContext, useMemo, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { api, qs, ApiError } from './api';
 import { kindOf, kindFromCategory, platName } from './data';
-import { holoImage } from './holo';
+import { coverImage } from '../ui/Cover';
 import type {
   ApiDelivery, ApiInterest, ApiMe, ApiOffer, ApiProduct, ApiRelationship, Company, Deal, Delivery, Interest, Media, Message, NewListingInput,
   NewProductInput, Offer, Product, ProfileForm, Role, SellerForm, Setup, Social, State, Wallet,
@@ -44,8 +44,8 @@ const interestA = (i: ApiInterest, offerId?: string): Interest => ({ id: i.id, o
   who: i.marketer ? { name: nameOf(i.marketer.user), country: i.marketer.country, verified: !!i.marketer.is_verified, social: i.social } : null,
   offerTitle: i.offer?.title, relId: i.relationship_id || null });
 
-/** a placement image: a still holo tile with the kind's icon, for "use a sample image" */
-export const sampleImage = (kind: string) => holoImage(kindOf(kind)[3]);
+/** a placement image: a made-up cover with the product's name, for "use a sample image" */
+export const sampleImage = (kind: string, name = kindOf(kind)[1]) => coverImage(name, kind);
 
 /* ---------------- provider ---------------- */
 const init: State = { auth: 'loading', me: null, role: 'marketer', offers: {}, products: {}, feed: null, feedCat: 'all', myOfferIds: null, myProductIds: null,
@@ -233,7 +233,7 @@ function buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProduct
       const r = await run(() => api<{ product: ApiProduct }>('/squad/products', { method: 'POST', body: { name: n.name.trim(), description: n.desc.trim(), category: kindOf(n.kind)[4], url: n.url?.trim() || undefined, details: { kind: n.kind, ...(n.details || {}) } } }));
       if (!r) return null;
       const id = r.product.id, items: { media_id: string; role: string }[] = [];
-      const file = n.file || (n.sample ? await sampleImage(n.kind).catch(() => null) : null);
+      const file = n.file || (n.sample ? await sampleImage(n.kind, n.name).catch(() => null) : null);
       if (file) { const m = await act.uploadMedia(file, 'image'); if (m) items.push({ media_id: m.id, role: 'cover' }); }
       for (const g of n.gallery || []) { const m = await act.uploadMedia(g.file, 'image'); if (m) items.push({ media_id: m.id, role: 'gallery' }); }
       if (n.videoFile) { const m = await act.uploadMedia(n.videoFile, 'video'); if (m) items.push({ media_id: m.id, role: 'demo' }); }

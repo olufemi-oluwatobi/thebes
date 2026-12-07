@@ -7,7 +7,8 @@ import type { Offer, Product, Terms } from '../lib/types';
 import { OfferCard } from './Feed';
 import { GoalIcon } from '../ui/goals';
 import { Page, PageTitle, Card, Rows, Button, Input, Field, Switch, Segmented, Pills, Ic, ProductArt, Sheet, cx } from '../ui/index';
-import { Holo } from '../ui/holo';
+import { ListCard } from '../ui/ListCard';
+import { kindCard, productCard } from '../lib/cards';
 import { Stepper, useGate, takeDraft, fileToData, dataToFile } from '../ui/wizard';
 
 // each goal: its reward fields (entered in currency units), suggested amounts and who it suits by default
@@ -90,8 +91,8 @@ export default function NewListing({ pid }: { pid?: string }) {
           <PageTitle h={titles[0]} p={titles[1]} className="!mb-0" />
           {st === 1 && (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              <button onClick={() => go('plus')} className="group flex min-w-0 flex-col gap-2 text-left"><Holo icon="spark" size={0.4} className="aspect-[4/3] w-full rounded-2xl transition group-hover:-translate-y-0.5" /><span className="text-[14px] font-semibold">New product</span></button>
-              {products.map(x => <button key={x.id} onClick={() => set({ pid: x.id, step: 2 })} aria-pressed={L.pid === x.id} className="group flex min-w-0 flex-col gap-2 text-left"><ProductArt p={x} fit={0.44} className={cx('aspect-[4/3] w-full rounded-2xl transition group-hover:-translate-y-0.5', L.pid === x.id && 'ring-2 ring-army ring-offset-2 ring-offset-cream-50')} /><span className="min-w-0"><span className="block truncate text-[14px] font-semibold">{x.name}</span><span className="block text-[12px] text-ink-soft">{kindOf(x.kind)[1]}</span></span></button>)}
+              <button onClick={() => go('plus')} className="group flex min-w-0 flex-col gap-2 text-left"><span className="overflow-hidden rounded-2xl border border-cream-200 transition group-hover:border-ink-soft"><ListCard data={kindCard('other')} slide={{ type: 'intro' }} label="New product" /></span><span className="text-[14px] font-semibold">New product</span></button>
+              {products.map(x => <button key={x.id} onClick={() => set({ pid: x.id, step: 2 })} aria-pressed={L.pid === x.id} className="group flex min-w-0 flex-col gap-2 text-left"><span className={cx('overflow-hidden rounded-2xl border border-cream-200 transition group-hover:border-ink-soft', L.pid === x.id && 'ring-2 ring-army ring-offset-2 ring-offset-cream-50')}><ListCard data={productCard(x, a.me?.company)} slide={{ type: 'intro' }} label={x.name} /></span><span className="min-w-0"><span className="block truncate text-[14px] font-semibold">{x.name}</span><span className="block text-[12px] text-ink-soft">{kindOf(x.kind)[1]}</span></span></button>)}
             </div>)}
           {st === 2 && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{NEW_GOALS.map(([k, h, d]) => { const on = L.type === k; return (
