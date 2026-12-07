@@ -1,5 +1,5 @@
 // Card, bank transfer and mobile money top-ups through Bachs (https://bachs.io), the same integration as Vana's Bay.
-// Hosts: live https://api.bachs.io · sandbox https://sandbox-api.bachs.io (BACHS_API_BASE). Secrets: BACHS_SECRET_KEY, BACHS_WEBHOOK_SECRET.
+// Hosts: live https://api.bachs.io · sandbox https://sandbox-api.bachs.io (BACHS_API_BASE). Secrets: BACHS_SECRET_KEY, BACHS_WEBHOOKS_SECRET.
 // Key scope: payments:write. Webhook events used: checkout.completed, collection.succeeded, collection.failed, checkout.expired.
 // PAYMENTS_MODE "fake" (local): the checkout is a page on this Worker, and paying it runs the same crediting path as the webhook.
 // Webhooks are the only thing that credits a wallet: never the return page.
@@ -45,7 +45,7 @@ const bachs = {
     return { ref: r.checkout_id, url: r.checkout_url };
   },
   async event(env, req, raw) {
-    if (!env.BACHS_WEBHOOK_SECRET || !(await verifyBachs(env.BACHS_WEBHOOK_SECRET, req.headers, raw))) throw Object.assign(new Error('bad signature'), { status: 401, code: 'bad_signature' });
+    if (!env.BACHS_WEBHOOKS_SECRET || !(await verifyBachs(env.BACHS_WEBHOOKS_SECRET, req.headers, raw))) throw Object.assign(new Error('bad signature'), { status: 401, code: 'bad_signature' });
     const ev = JSON.parse(raw), d = ev.data || {};
     const refs = { topup_id: d.metadata?.topup_id || d.reference || null, ref: d.checkout_id || null };
     const kind = { 'checkout.completed': 'paid', 'collection.succeeded': 'paid', 'collection.failed': 'failed', 'checkout.expired': 'expired' }[ev.type] || 'ignored';
