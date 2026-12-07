@@ -81,7 +81,7 @@ async function needMember(c, companyId, min = 'editor') {
 
 // ---------- sign in (email link) ----------
 app.post('/api/auth/start', async (c) => {
-  if (c.env.EMAIL_MODE !== 'show' && c.env.CLERK_PUBLISHABLE_KEY) return fail(c, 410, 'sign in with Clerk');
+  if (c.env.EMAIL_MODE !== 'show' && (c.env.CLERK_PUBLISHABLE_KEY || c.env.CLERK_PUBLISHABLE_KEY_LIVE)) return fail(c, 410, 'sign in with Clerk');
   const { email } = await c.req.json().catch(() => ({}));
   const e = String(email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return fail(c, 400, 'that does not look like an email address');
@@ -136,7 +136,7 @@ async function startSession(c, email, name) {
 }
 
 // ---------- sign in with Clerk ----------
-app.get('/api/auth/config', (c) => c.json({ clerk: clerkConfig(c.env) }));
+app.get('/api/auth/config', async (c) => c.json({ clerk: await clerkConfig(c.env, new URL(c.req.url).origin) }));
 app.post('/api/auth/clerk', async (c) => {
   const { token } = await c.req.json().catch(() => ({}));
   const origins = [...new Set([new URL(c.req.url).origin, c.env.APP_URL && new URL(c.env.APP_URL).origin, 'https://www.gorillasquad.xyz'].filter(Boolean))];

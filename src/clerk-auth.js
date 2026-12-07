@@ -9,9 +9,29 @@ export function clerkHost(pk) {
   if (!m) return null;
   try { return atob(m[2].replace(/-/g, '+').replace(/_/g, '/')).replace(/\$$/, '') || null; } catch { return null; }
 }
-export const clerkConfig = (env) => {
-  const host = clerkHost(env.CLERK_PUBLISHABLE_KEY);
-  return host ? { publishableKey: env.CLERK_PUBLISHABLE_KEY, frontendApi: host } : null;
+
+// Production (pk_live_) runs on clerk.gorillasquad.xyz, which only works once its DNS records are in.
+// Until Clerk answers there, the site keeps using the development app; then it moves over by itself.
+let live = { at: 0, ok: false };
+async function liveReady(env) {
+  const host = clerkHost(env.CLERK_PUBLISHABLE_KEY_LIVE);
+  if (!host) return false;
+  if (Date.now() - live.at < (live.ok ? 3600_000 : 300_000)) return live.ok;
+  let ok = false;
+  try { const r = await fetch(`https://${host}/.well-known/jwks.json`, { cf: { cacheTtl: 300 } }); ok = r.ok && Array.isArray((await r.json()).keys); } catch { ok = false; }
+  live = { at: Date.now(), ok };
+  return ok;
+}
+/** the Clerk app this request should use: production once it is reachable, else development */
+export async function clerkKey(env, origin) {
+  const onSite = !env.APP_URL || origin === new URL(env.APP_URL).origin || /(^|\.)gorillasquad\.xyz$/.test(new URL(origin).hostname);
+  if (onSite && await liveReady(env)) return env.CLERK_PUBLISHABLE_KEY_LIVE;
+  return env.CLERK_PUBLISHABLE_KEY;
+}
+export const clerkConfig = async (env, origin) => {
+  const pk = await clerkKey(env, origin);
+  const host = clerkHost(pk);
+  return host ? { publishableKey: pk, frontendApi: host } : null;
 };
 
 const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), (ch) => ch.charCodeAt(0));
@@ -30,19 +50,20 @@ async function keys(env, host) {
 
 /** returns { email, uid, name } or throws with a reason. origins: the addresses the app is allowed to run on */
 export async function verifyClerkToken(token, env, origins) {
-  const host = clerkHost(env.CLERK_PUBLISHABLE_KEY);
-  if (!host) throw new Error('sign-in is not set up');
+  const hosts = [env.CLERK_PUBLISHABLE_KEY, env.CLERK_PUBLISHABLE_KEY_LIVE].map(clerkHost).filter(Boolean);
+  if (!hosts.length) throw new Error('sign-in is not set up');
   const parts = String(token || '').split('.');
   if (parts.length !== 3) throw new Error('bad token');
   let head, body;
   try { head = json(parts[0]); body = json(parts[1]); } catch { throw new Error('bad token'); }
   if (head.alg !== 'RS256') throw new Error('bad token');
+  const host = hosts.find((h) => body.iss === 'https://' + h);
+  if (!host) throw new Error('token is from another Clerk app');
   const jwk = (await keys(env, host)).find((k) => k.kid === head.kid);
   if (!jwk) throw new Error('token signed with an unknown key');
   const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1])))) throw new Error('bad signature');
   const t = Math.floor(Date.now() / 1000), skew = 10;
-  if (body.iss !== 'https://' + host) throw new Error('token is from another Clerk app');
   if (!(body.exp > t - skew) || (body.nbf && body.nbf > t + skew)) throw new Error('token expired');
   if (body.azp && !origins.includes(body.azp)) throw new Error('token was made for another site');
   if (!body.sub) throw new Error('bad token');

@@ -32,8 +32,10 @@
     "EMAIL_FROM": "Gorilla Squad <hello@gorillasquad.xyz>",
     "ADMIN_EMAILS": "",                   // comma-separated: these accounts become admins when they sign in
     "AI_MODE": "live",                    // "live" uses Workers AI to word and colour designs; "off" uses the template defaults
-    // Sign-in and sign-up run on Clerk (app "gorillasquad"). Public key, not a secret.
-    "CLERK_PUBLISHABLE_KEY": "pk_test_cmVhZHktaGlwcG8tOTk5Ni5jbGVyay5hY2NvdW50cy5kZXYk"
+    // Sign-in and sign-up run on Clerk (app "gorillasquad"). Public keys, not secrets.
+    // The site uses production (clerk.gorillasquad.xyz) as soon as its DNS records work; until then, development.
+    "CLERK_PUBLISHABLE_KEY": "pk_test_cmVhZHktaGlwcG8tOTk5Ni5jbGVyay5hY2NvdW50cy5kZXYk",
+    "CLERK_PUBLISHABLE_KEY_LIVE": "pk_live_Y2xlcmsuZ29yaWxsYXNxdWFkLnh5eiQ"
   },
   "env": {
     // npm run dev: everything local (D1, R2 on disk), sign-in links shown on screen, no AI

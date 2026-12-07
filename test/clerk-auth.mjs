@@ -9,6 +9,7 @@ let pass = 0, fail = 0; const check = (n, ok, extra = '') => { ok ? pass++ : fai
 const cfg = await (await fetch(B + '/api/auth/config')).json(); check('config names the Clerk app', cfg.clerk?.frontendApi === 'ready-hippo-9996.clerk.accounts.dev');
 let r = await post(tok()); let m = await me(r); check('new person signs up', r.status === 200 && m.user?.display_name === 'Bisi Clerk', m.user?.email);
 r = await post(tok({ email: 'Ngozi@Example.com' })); m = await me(r); check('existing email = same account', m.user?.email === 'ngozi@example.com' && !!m.seller);
+r = await post(tok({ iss: 'https://clerk.gorillasquad.xyz', email: 'live' + t + '@gmail.com' })); check('production Clerk token accepted (when its key is set)', r.status === 200 || !process.env.LIVE, r.status);
 for (const [n, x] of [['another Clerk app', tok({ iss: 'https://evil.clerk.accounts.dev' })], ['another site', tok({ azp: 'https://evil.example' })], ['expired', tok({ exp: t - 120 })], ['not yet valid', tok({ nbf: t + 600 })], ['forged key', tok({}, 'evil')], ['no email', tok({ email: '' })], ['unknown key id', tok({}, 'good', { kid: 'zz' })], ['HS256', tok({}, 'good', { alg: 'HS256' })], ['garbage', 'a.b.c'], ['missing', undefined]]) {
   r = await post(x); check('rejects ' + n, r.status === 401 && !r.headers.get('set-cookie'), r.status + ' ' + (await r.json()).error);
 }
