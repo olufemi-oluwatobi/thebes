@@ -7,7 +7,11 @@
 export const PLATFORMS = ['x', 'instagram', 'tiktok', 'youtube', 'linkedin', 'facebook', 'whatsapp', 'telegram', 'substack', 'newsletter', 'reddit', 'discord', 'twitch', 'website', 'other'];
 export const CATEGORIES = ['physical', 'digital', 'software', 'service', 'content', 'other'];
 export const CURRENCIES = ['USD', 'EUR', 'GBP', 'NGN', 'GHS', 'KES', 'ZAR'];
-const MEDIA_LIMITS = { image: 5 * 1024 * 1024, video: 30 * 1024 * 1024, creator_video: 30 * 1024 * 1024 };
+const MEDIA_LIMITS = { image: 5 * 1024 * 1024, video: 30 * 1024 * 1024, creator_video: 30 * 1024 * 1024, proof: 5 * 1024 * 1024 };
+// kinds that only the owner, an admin and the seller they were delivered to can see. A proof is stored as an image with is_private = 1.
+const PRIVATE_MEDIA = new Set(['creator_video', 'proof']);
+const IMAGE_MEDIA = new Set(['image', 'proof']);
+const isPrivate = (m) => m.kind === 'creator_video' || !!m.is_private;
 const PAGE = 50;
 
 export function squadRoutes(app, h) {
@@ -91,7 +95,7 @@ export function squadRoutes(app, h) {
   const marketerOut = (r) => r && ({ id: r.id, user_id: r.user_id, country: r.country, city: r.city, bio: r.bio, niches: json(r.niches, []), languages: json(r.languages, []), ...flags(r), verified_at: r.verified_at, created_at: r.created_at });
   const socialOut = (r) => r && ({ id: r.id, marketer_id: r.marketer_id, platform: r.platform, handle: r.handle, url: r.url, followers: r.followers, audience_countries: json(r.audience_countries, []), ...flags(r), verified_at: r.verified_at, verify_requested_at: r.verify_requested_at || null, verified_followers: r.verified_followers ?? null, verification_note: r.verification_note, created_at: r.created_at });
   const mediaUrl = (id) => '/api/squad/media/' + id + '/file';
-  const mediaOut = (r) => r && ({ id: r.id, kind: r.kind, mime: r.mime, bytes: r.bytes, width: r.width, height: r.height, duration_ms: r.duration_ms, caption: r.caption,
+  const mediaOut = (r) => r && ({ id: r.id, kind: r.is_private ? 'proof' : r.kind, mime: r.mime, bytes: r.bytes, width: r.width, height: r.height, duration_ms: r.duration_ms, caption: r.caption,
     url: mediaUrl(r.id), poster: r.poster_media_id ? mediaUrl(r.poster_media_id) : null, poster_media_id: r.poster_media_id, ...flags(r), created_at: r.created_at });
   // money: budget_cents is the seller's total, the listing fee sits on top, spent_cents is what verified deliveries have drawn down
   const financials = (r) => {
@@ -571,30 +575,30 @@ export function squadRoutes(app, h) {
   app.post('/api/squad/media', async (c) => {
     const u = me(c), t = now();
     const kind = c.req.query('kind') || 'image';
-    if (!MEDIA_LIMITS[kind]) no(400, 'kind is image, video or creator_video', 'invalid');
-    if (kind === 'creator_video') { if (!(await sellerOf(c, u.id)) && !(await marketerOf(c, u.id))) no(403, 'set up a seller or marketer profile first', 'no_profile'); }
+    if (!MEDIA_LIMITS[kind]) no(400, 'kind is image, video, creator_video or proof', 'invalid');
+    if (PRIVATE_MEDIA.has(kind)) { if (!(await sellerOf(c, u.id)) && !(await marketerOf(c, u.id))) no(403, 'set up a seller or marketer profile first', 'no_profile'); }
     else await asSeller(c);
     const limit = MEDIA_LIMITS[kind];
-    if (parseInt(c.req.header('content-length') || '0', 10) > limit) no(413, `${kind === 'image' ? 'images' : 'videos'} can be up to ${limit / 1048576} MB`, 'too_large');
+    if (parseInt(c.req.header('content-length') || '0', 10) > limit) no(413, `${IMAGE_MEDIA.has(kind) ? 'images' : 'videos'} can be up to ${limit / 1048576} MB`, 'too_large');
     const buf = await c.req.arrayBuffer();
     if (!buf.byteLength) no(400, 'the file is empty', 'invalid');
-    if (buf.byteLength > limit) no(413, `${kind === 'image' ? 'images' : 'videos'} can be up to ${limit / 1048576} MB`, 'too_large');
+    if (buf.byteLength > limit) no(413, `${IMAGE_MEDIA.has(kind) ? 'images' : 'videos'} can be up to ${limit / 1048576} MB`, 'too_large');
     const mime = sniff(buf);
-    if (!mime || (kind === 'image') !== mime.startsWith('image/')) no(415, kind === 'image' ? 'upload a PNG, JPEG, WebP or GIF' : 'upload an MP4, MOV or WebM video', 'bad_type');
+    if (!mime || IMAGE_MEDIA.has(kind) !== mime.startsWith('image/')) no(415, IMAGE_MEDIA.has(kind) ? 'upload a PNG, JPEG, WebP or GIF' : 'upload an MP4, MOV or WebM video', 'bad_type');
     const declared = (c.req.header('content-type') || '').split(';')[0].trim();
     if (declared && declared !== 'application/octet-stream' && declared.split('/')[0] !== mime.split('/')[0]) no(415, 'the file is not what its type says', 'bad_type');
     const n = (await DB(c).prepare('SELECT COUNT(*) n FROM media WHERE owner_user_id = ? AND is_deleted = 0').bind(u.id).first()).n;
     if (n >= 300) no(409, 'you can keep up to 300 files; delete some first', 'limit');
     let poster = null;
     if (c.req.query('poster_media_id')) {
-      poster = await DB(c).prepare(`SELECT * FROM media WHERE id = ? AND owner_user_id = ? AND kind = 'image' AND is_deleted = 0`).bind(c.req.query('poster_media_id'), u.id).first();
+      poster = await DB(c).prepare(`SELECT * FROM media WHERE id = ? AND owner_user_id = ? AND kind = 'image' AND is_private = 0 AND is_deleted = 0`).bind(c.req.query('poster_media_id'), u.id).first();
       if (!poster) no(400, 'that poster image is not one of yours', 'invalid');
     }
     const dim = (k, max) => { const v = c.req.query(k); return v == null ? null : intIn(v, k, 1, max); };
     const id = uid('md'), key = `media/${u.id}/${id}`;
-    await c.env.BUCKET.put(key, buf, { httpMetadata: { contentType: mime, cacheControl: 'public, max-age=31536000, immutable' } });
-    await DB(c).prepare('INSERT INTO media (id, owner_user_id, kind, r2_key, mime, bytes, sha256, width, height, duration_ms, poster_media_id, caption, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, u.id, kind, key, mime, buf.byteLength, hex(await crypto.subtle.digest('SHA-256', buf)), dim('width', 20000), dim('height', 20000), dim('duration_ms', 36e6), poster?.id ?? null,
+    await c.env.BUCKET.put(key, buf, { httpMetadata: { contentType: mime, cacheControl: PRIVATE_MEDIA.has(kind) ? 'private, max-age=300' : 'public, max-age=31536000, immutable' } });
+    await DB(c).prepare('INSERT INTO media (id, owner_user_id, kind, is_private, r2_key, mime, bytes, sha256, width, height, duration_ms, poster_media_id, caption, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, u.id, kind === 'proof' ? 'image' : kind, kind === 'proof' ? 1 : 0, key, mime, buf.byteLength, hex(await crypto.subtle.digest('SHA-256', buf)), dim('width', 20000), dim('height', 20000), dim('duration_ms', 36e6), poster?.id ?? null,
         text(c.req.query('caption'), 'caption', { max: 200 }), t, t).run();
     return c.json({ media: mediaOut(await DB(c).prepare('SELECT * FROM media WHERE id = ?').bind(id).first()) }, 201);
   });
@@ -611,7 +615,7 @@ export function squadRoutes(app, h) {
     if (!m || m.is_deleted) return false;
     if (u && (u.role === 'admin' || u.id === m.owner_user_id)) return true;
     if (m.is_blocked) return false;
-    if (m.kind !== 'creator_video') return true;
+    if (!isPrivate(m)) return true;
     if (!u) return false;
     return !!(await DB(c).prepare(`SELECT 1 FROM deliveries d JOIN relationships r ON r.id = d.relationship_id JOIN offers o ON o.id = r.offer_id
       JOIN products p ON p.id = o.product_id JOIN sellers s ON s.id = p.seller_id WHERE d.media_id = ? AND d.is_deleted = 0 AND s.user_id = ?`).bind(m.id, u.id).first());
@@ -625,7 +629,7 @@ export function squadRoutes(app, h) {
   app.get('/api/squad/media/:id/file', async (c) => {
     const m = await DB(c).prepare('SELECT * FROM media WHERE id = ?').bind(c.req.param('id')).first();
     if (!(await mediaSeen(c, m))) return fail(c, 404, 'no such file', 'not_found');
-    const isPublic = m.kind !== 'creator_video' && !m.is_blocked;
+    const isPublic = !isPrivate(m) && !m.is_blocked;
     const headers = { 'content-type': m.mime, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
       'cache-control': isPublic ? 'public, max-age=31536000, immutable' : 'private, max-age=300' };
     const rg = /^bytes=(\d*)-(\d*)$/.exec(c.req.header('range') || '');
@@ -682,6 +686,7 @@ export function squadRoutes(app, h) {
       seen.add(mid);
       const m = await DB(c).prepare('SELECT * FROM media WHERE id = ? AND owner_user_id = ? AND is_deleted = 0 AND is_blocked = 0').bind(mid || '', u.id).first();
       if (!m) no(400, 'one of those files is not yours', 'invalid');
+      if (m.kind === 'creator_video' || m.is_private) no(400, 'that file is private', 'invalid');
       if (role === 'demo' ? m.kind === 'image' : m.kind !== 'image') no(400, role === 'demo' ? 'a demo is a video' : `a ${role} is an image`, 'invalid');
       rows.push({ m, role, i });
     }
@@ -757,7 +762,7 @@ export function squadRoutes(app, h) {
   };
   const coverOf = async (c, u, id) => {
     if (!id) return null;
-    const m = await DB(c).prepare(`SELECT * FROM media WHERE id = ? AND owner_user_id = ? AND kind = 'image' AND is_deleted = 0 AND is_blocked = 0`).bind(id, u.id).first();
+    const m = await DB(c).prepare(`SELECT * FROM media WHERE id = ? AND owner_user_id = ? AND kind = 'image' AND is_private = 0 AND is_deleted = 0 AND is_blocked = 0`).bind(id, u.id).first();
     if (!m) no(400, 'that thumbnail is not one of your images', 'invalid');
     return m.id;
   };
@@ -1161,10 +1166,10 @@ export function squadRoutes(app, h) {
 
   app.get('/api/squad/relationships/:id/deliveries', async (c) => {
     const { r } = await relParty(c, c.req.param('id'));
-    const rows = (await DB(c).prepare(`SELECT d.*, t.slug type_slug, t.name type_name, so.platform so_platform, so.handle so_handle
-      FROM deliveries d JOIN delivery_types t ON t.id = d.delivery_type_id LEFT JOIN socials so ON so.id = d.social_id
+    const rows = (await DB(c).prepare(`SELECT d.*, t.slug type_slug, t.name type_name, so.platform so_platform, so.handle so_handle, CASE WHEN me.is_private = 1 THEN 'proof' ELSE me.kind END media_kind
+      FROM deliveries d JOIN delivery_types t ON t.id = d.delivery_type_id LEFT JOIN socials so ON so.id = d.social_id LEFT JOIN media me ON me.id = d.media_id
       WHERE d.relationship_id = ? AND d.is_deleted = 0 ORDER BY d.created_at DESC`).bind(r.id).all()).results;
-    return c.json({ deliveries: rows.map((d) => ({ ...deliveryOut(d), type: { slug: d.type_slug, name: d.type_name }, social: d.social_id ? { id: d.social_id, platform: d.so_platform, handle: d.so_handle } : null })) });
+    return c.json({ deliveries: rows.map((d) => ({ ...deliveryOut(d), media_kind: d.media_kind || null, type: { slug: d.type_slug, name: d.type_name }, social: d.social_id ? { id: d.social_id, platform: d.so_platform, handle: d.so_handle } : null })) });
   });
 
   app.post('/api/squad/relationships/:id/deliveries', async (c) => {
@@ -1193,7 +1198,7 @@ export function squadRoutes(app, h) {
     }
     const proof_url = url(b.proof_url, 'proof link', crit.proof === 'url' && !media);
     if (!proof_url && !note && !media) no(400, 'add a link or a note so it can be checked', 'needs_proof');
-    if (!proof_url && !note) note = media.kind === 'creator_video' ? 'Creator video uploaded' : 'File uploaded';  // the table wants a link or a note
+    if (!proof_url && !note) note = media.kind === 'creator_video' ? 'Creator video uploaded' : media.is_private ? 'Screenshot uploaded' : 'File uploaded';  // the table wants a link or a note
     if (proof_url && await DB(c).prepare('SELECT 1 FROM deliveries WHERE relationship_id = ? AND proof_url = ? AND is_deleted = 0').bind(r.id, proof_url).first())
       no(409, 'that link was already reported', 'duplicate');
     const id = uid('dl');

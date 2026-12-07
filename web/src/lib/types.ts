@@ -15,7 +15,7 @@ export interface ApiSeller extends Flags { id: string; user_id: string; company_
 export interface ApiMarketer extends Flags { id: string; user_id: string; country: string | null; city: string | null; bio?: string | null; niches: string[]; languages: string[]; verified_at?: number | null }
 export interface Social extends Flags { id: string; marketer_id?: string; platform: string; handle: string; url?: string | null; followers: number; audience_countries?: string[]; verified_at?: number | null; verify_requested_at?: number | null; verified_followers?: number | null; verification_note?: string | null; verify_code?: string | null }
 export interface ApiMe { user: ApiUser; seller: ApiSeller | null; marketer: ApiMarketer | null; socials: Social[]; companies: Company[]; counts?: { unread_messages: number; pending_interests: number } }
-export interface Media { id: string; kind: 'image' | 'video' | 'creator_video'; url: string; role?: string; mime?: string; width?: number | null; height?: number | null; duration_ms?: number | null; caption?: string | null }
+export interface Media { id: string; kind: 'image' | 'video' | 'creator_video' | 'proof'; url: string; role?: string; mime?: string; width?: number | null; height?: number | null; duration_ms?: number | null; caption?: string | null }
 export interface ApiProduct { id: string; name: string; description?: string | null; url?: string | null; category?: Category; details?: Details; cover?: string | null; image?: string | null; is_owner?: boolean }
 export interface ApiFinancials { currency?: string; budget_cents?: Cents | null; payout_cap_cents?: Cents | null; funding_status?: string; spent_cents?: Cents; listing_fee_cents?: Cents; payment_due_cents?: Cents }
 export interface Requirements { min_followers?: number; countries?: string[]; platforms?: string[]; verified_only?: boolean; verified_socials?: boolean; delivery_types?: string[] }
@@ -32,7 +32,7 @@ export interface ApiRelationship {
   offer?: { title: string }; product?: { id: string; name: string }; type?: { slug: string }; seller?: { company?: string; user?: ApiPublicUser }; marketer_id?: string;
   marketer?: { id?: string; user?: ApiPublicUser; is_verified?: boolean }; counts?: { unread?: number; deliveries?: number }; earned_cents?: Cents | null; currency?: string | null; payout_cap_cents?: Cents | null;
 }
-export interface ApiDelivery { id: string; type?: { slug: string; name?: string }; proof_url?: string | null; note?: string | null; status: string; media?: string | null; amount_cents?: Cents | null; created_at: number; verification_note?: string | null }
+export interface ApiDelivery { id: string; type?: { slug: string; name?: string }; media_kind?: string | null; social?: { id: string; platform: string; handle: string } | null; proof_url?: string | null; note?: string | null; status: string; media?: string | null; amount_cents?: Cents | null; created_at: number; verification_note?: string | null }
 export interface Message { id: string; body: string; sender_id: string; created_at: number; read_at?: number | null; is_deleted?: boolean }
 export interface WalletHold { id: string; relationship_id: string; offer_title: string; other: string; amount_cents: Cents; currency: string; created_at: number }
 export interface Wallet {
@@ -64,7 +64,7 @@ export interface Deal {
   sellerName: string; marketerName: string; marketerId: string | null; marketerVerified: boolean; unread: number; deliveries: number; lastAt?: number | null;
   earned: Cents | null; currency: string | null; cap: Cents | null;
 }
-export interface Delivery { id: string; kind: string; slug?: string; proof: string; url?: string | null; media?: string | null; video: string | null; status: string; amount?: Cents | null; at: number; note?: string | null }
+export interface Delivery { id: string; kind: string; slug?: string; mediaKind: 'image' | 'video' | null; social: { platform: string; handle: string } | null; proof: string; url?: string | null; media?: string | null; video: string | null; status: string; amount?: Cents | null; at: number; note?: string | null }
 export interface Me {
   id: string; name: string; email: string; handle: string; verified: boolean; company: string | null; co: Company | null; sellerBio: string;
   country: string | null; city: string | null; followers: number; socials: Social[]; marketer: ApiMarketer | null;

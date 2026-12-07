@@ -53,18 +53,19 @@ export function CreatorView({ d, highlight }: { d: Creator; highlight?: string |
   const reach = (d.socials || []).reduce((n, s) => n + ((s.is_verified && s.verified_followers != null) ? s.verified_followers : s.followers || 0), 0);
   return (
     <div className="flex flex-col gap-6">
-      <Card>
+      <section>
         <div className="flex items-center gap-4">
-          <Avatar name={name} size={64} />
+          <Avatar name={name} size={76} />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2"><h2 className="truncate font-display text-[28px] uppercase leading-none">{name}</h2>{m.is_verified && <Ic.Shield width="18" height="18" className="shrink-0 text-army" aria-label="Verified creator" />}</div>
-            <div className="text-small text-ink-soft">{[m.city, countryName(m.country)].filter(Boolean).join(', ')}{m.languages?.length ? ' · ' + m.languages.join(', ') : ''}</div>
+            <h2 className="flex items-center gap-2 truncate font-display text-[32px] uppercase leading-none">{name}{m.is_verified && <Ic.Shield width="18" height="18" className="shrink-0 text-army" aria-label="Verified creator" />}</h2>
+            <div className="mt-1 text-[14px] text-ink-soft">{[m.city, countryName(m.country)].filter(Boolean).join(', ')}{m.languages?.length ? ' · ' + m.languages.join(', ') : ''}</div>
             <div className="mt-1 flex items-center gap-1.5 text-small">{st.rating ? <><Stars value={st.rating.average} size={14} /><b>{st.rating.average.toFixed(1)}</b><span className="text-ink-soft">({st.rating.count})</span></> : <span className="text-ink-soft">No ratings yet</span>}</div>
           </div>
         </div>
+        {m.bio && <p className="mt-4 font-italic text-[22px] italic leading-snug">{m.bio}</p>}
         {m.niches?.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">{m.niches.map((n) => <Chip key={n}>{n}</Chip>)}</div>}
-        {m.bio && <p className="mt-4 whitespace-pre-line text-small text-ink/80">{m.bio}</p>}
-      </Card>
+        <dl className="mt-5 flex gap-6">{([[k(reach), 'followers'], [st.deals || 0, 'deals'], [st.approval_rate == null ? '—' : st.approval_rate + '%', 'approved']] as [string | number, string][]).map(([v, l]) => <div key={l}><dd className="font-display text-[26px] leading-none">{v}</dd><dt className="mt-1 text-[12px] text-ink-soft">{l}</dt></div>)}</dl>
+      </section>
 
       <Card title="Accounts" sub={k(reach) + ' total followers'}>
         {d.socials?.length ? <div className="-my-2">{d.socials.map((s, i) => <SocialRow key={s.id} s={s} first={!i} trail={highlight === s.id ? <span className="shrink-0 rounded-full bg-sage px-2.5 py-1 text-caption font-semibold text-army">Applying</span> : undefined} />)}</div>
@@ -72,10 +73,7 @@ export function CreatorView({ d, highlight }: { d: Creator; highlight?: string |
       </Card>
 
       <Card title="Work on Gorilla Squad" sub={'Member since ' + day(d.member_since)}>
-        <div className="grid grid-cols-3 divide-x divide-cream-200 text-center">
-          {([[st.deals || 0, 'Deals'], [st.approved_results || 0, 'Approved'], [st.approval_rate == null ? '—' : st.approval_rate + '%', 'Approval rate']] as [string | number, string][]).map(([v, l]) => <div key={l}><div className="tnum font-display text-[28px] leading-none">{v}</div><div className="text-caption text-ink-soft">{l}</div></div>)}
-        </div>
-        {(!!st.by_goal?.length || !!st.by_delivery?.length) && <div className="mt-5 flex flex-wrap gap-1.5">
+        {(!!st.by_goal?.length || !!st.by_delivery?.length) && <div className="flex flex-wrap gap-1.5">
           {(st.by_goal || []).map((g) => <Chip key={'g' + g.slug}>{GOAL_NAME[g.slug] || g.name} · {g.n}</Chip>)}
           {(st.by_delivery || []).map((x) => <Chip key={'d' + x.slug} tone="sage">{x.name} · {x.n} approved</Chip>)}
         </div>}

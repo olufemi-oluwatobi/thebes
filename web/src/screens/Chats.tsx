@@ -3,8 +3,9 @@ import { Stars } from '../ui/creator';
 import { api } from '../lib/api';
 import { useStore, offerOf, prodOf } from '../lib/store';
 import { go } from '../lib/router';
-import { TYPES, SYM, money, ago, clock } from '../lib/data';
-import { Ic, IconButton, Button, Avatar, Status, Tabs, Rows, Field, Input, Textarea, Sheet, ProductArt, Verified, Empty, Spinner as Spin, cx } from '../ui/index';
+import { TYPES, SYM, money, ago, clock, platName } from '../lib/data';
+import { Ic, IconButton, Button, Avatar, Status, Tabs, Rows, Field, Input, Textarea, Select, Sheet, ProductArt, Verified, Empty, Spinner as Spin, cx } from '../ui/index';
+import { SOC } from '../ui/creator';
 import type { Deal, Delivery, Offer, ProductLite, State } from '../lib/types';
 import type React from 'react';
 import { fieldLabel, fmtTerm, Bar } from './Offer';
@@ -86,51 +87,43 @@ function Panel({ d }: { d: Deal }) {
   const { S, a } = useStore();
   const { o, p, seller } = ctx(S, d), T = TYPES[o.type] || TYPES.commission, F = o.fin;
   const dels = S.dels[d.id];
-  const [tab, setTab] = useState('overview'), [ver, setVer] = useState<Delivery | null>(null), [amt, setAmt] = useState(''), [note, setNote] = useState(''), [proof, setProof] = useState(''), [vid, setVid] = useState<Delivery | null>(null), [busy, setBusy] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (tab !== 'dels') return; a.loadDels(d.id); const t = setInterval(() => a.loadDels(d.id), 15000); return () => clearInterval(t); }, [tab, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tab, setTab] = useState('dels'), [ver, setVer] = useState<Delivery | null>(null), [amt, setAmt] = useState(''), [note, setNote] = useState(''), [vid, setVid] = useState<Delivery | null>(null), [busy, setBusy] = useState(false);
+    useEffect(() => { if (tab !== 'dels') return; a.loadDels(d.id); const t = setInterval(() => a.loadDels(d.id), 15000); return () => clearInterval(t); }, [tab, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const left = F.budget == null ? null : Math.max(0, F.budget - F.spent), cur = d.currency || F.cur;
   const pend = (dels || []).filter(x => x.status === 'pending').length;
   const earned = d.earned ?? (dels || []).filter(x => x.status === 'verified').reduce((n, x) => n + (x.amount || 0), 0);
   const cap = d.cap ?? F.cap;
+  const job = (o as { job?: number | null }).job || 0;   // the budget held for this creator when they were taken on
   return (
     <div className="flex flex-col gap-6">
       <button onClick={() => go('offer/' + o.id)} className="flex items-center gap-3 rounded-2xl text-left transition hover:opacity-80"><ProductArt p={p} fit={0.55} className="h-14 w-14 shrink-0 rounded-2xl" /><div className="min-w-0 flex-1"><div className="line-clamp-2 font-semibold leading-5">{o.title}</div><div className="mt-1 text-caption text-ink-soft">{T.name} · {T.reward(d.terms, cur)}</div></div><Ic.Chev width="18" height="18" className="text-ink-faint" /></button>
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-[20px] border border-cream-200 bg-paper p-4"><div className="text-caption text-ink-soft">{seller ? 'Paid out' : 'Earned'}</div><div className="tnum mt-1 font-display text-[26px] leading-none">{money(earned, cur)}</div></div>
-        <div className="rounded-[20px] border border-cream-200 bg-paper p-4"><div className="text-caption text-ink-soft">Budget left</div><div className="tnum mt-1 font-display text-[26px] leading-none">{left == null ? <span className="text-subhead">Open</span> : money(left, cur)}</div></div>
+        <div className="rounded-[20px] border border-cream-200 bg-paper p-4"><div className="text-caption text-ink-soft">{job ? 'Left in this job' : 'Budget left'}</div><div className="tnum mt-1 font-display text-[26px] leading-none">{job ? money(Math.max(0, job - earned), cur) : left == null ? 'Open' : money(left, cur)}</div></div>
       </div>
-      <Tabs value={tab} onChange={setTab} items={[['overview', 'Overview'], ['dels', 'Deliveries', seller ? pend : 0], ['terms', 'Terms']]} />
+      <Tabs value={tab} onChange={setTab} items={[['dels', 'Proof', seller ? pend : 0], ['overview', 'Overview'], ['terms', 'Terms']]} />
       {tab === 'overview' && <Rows rows={[['Status', <Status key="s" s={d.status} />], ['Reward', T.reward(d.terms, cur) + ' ' + T.sub(d.terms, cur).split(' · ')[0]], ['Max you can earn', cap ? money(cap, cur) : 'No limit'], cap ? ['Progress', <span key="p" className="inline-block w-24"><Bar pct={earned / cap * 100} /></span>] : null, ['Started', d.since]]} />}
       {tab === 'overview' && seller && <RateCard d={d} />}
       {tab === 'dels' && (<div className="flex flex-col gap-4">
-        {!seller && d.status === 'active' && (
-          <div className="flex flex-col gap-3 rounded-2xl bg-cream-100 p-4">
-            <Field label="Report a delivery" help="Paste the link to your post, or upload a video (up to 30 MB)."><Input placeholder="https://" value={proof} onChange={e => setProof(e.target.value)} /></Field>
-            <div className="grid grid-cols-2 gap-2"><Button size="sm" disabled={!/^https?:\/\/\S+\.\S+/.test(proof.trim()) || busy} onClick={async () => { setBusy(true); if (await a.report(d, proof.trim())) setProof(''); setBusy(false); }}>Report link</Button><Button size="sm" tone="secondary" disabled={busy} onClick={() => file.current?.click()}><Ic.Up width="16" height="16" />Video</Button></div>
-            <input ref={file} type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > 30 * 1048576) return a.toast('Videos can be up to 30 MB'); setBusy(true); await a.uploadVideo(d, f); setBusy(false); }} />
-          </div>)}
-        {!dels ? <Spinner /> : dels.length === 0 ? <Empty icon={<Ic.Box />} title="No deliveries yet" text={seller ? 'Deliveries the marketer reports show up here.' : 'Report your first post above.'} /> :
-          <div className="flex flex-col">{dels.map((x, i) => (
-            <div key={x.id} className={cx('flex min-h-[64px] items-center gap-3', i && 'border-t border-cream-200')}>
-              {x.media ? <button onClick={() => setVid(x)} className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-army text-onarmy"><Ic.Play width="14" height="14" /></button> : <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-cream-100 text-ink-soft"><Ic.Globe width="18" height="18" /></span>}
-              <div className="min-w-0 flex-1"><div className="text-small font-semibold">{x.kind}{x.amount ? <span className="tnum text-army"> · {money(x.amount, cur)}</span> : ''}</div>{x.url ? <a href={x.url} target="_blank" rel="noopener" className="block truncate text-caption text-ink-soft hover:underline">{x.url.replace(/^https?:\/\//, '')}</a> : <div className="truncate text-caption text-ink-soft">{x.status === 'rejected' && x.note ? x.note : x.proof}</div>}</div>
-              {seller && x.status === 'pending' ? <Button size="sm" onClick={() => { setVer(x); setAmt(o.terms?.fee_cents ? (Number(o.terms.fee_cents) / 100).toFixed(2) : ''); setNote(''); }}>Review</Button> : <Status s={x.status} />}
-            </div>))}</div>}
-        <p className="text-caption text-ink-soft">The seller verifies each delivery before it earns anything.</p>
+        <WhatCounts type={o.type} seller={seller} />
+        {!seller && d.status === 'active' && <ReportBox d={d} />}
+        {!dels ? <Spinner /> : dels.length === 0 ? <Empty icon={<Ic.Box />} title="Nothing yet" text={seller ? 'Posts, screenshots and videos the creator sends show up here for you to check.' : 'Send your first post above.'} /> :
+          <ul className="flex flex-col gap-3">{dels.map((x) => <Evidence key={x.id} x={x} cur={cur} seller={seller} onOpen={() => setVid(x)}
+            onReview={() => { setVer(x); setAmt(o.terms?.fee_cents ? (Number(o.terms.fee_cents) / 100).toFixed(2) : o.terms?.rate_cents ? '' : ''); setNote(''); }} />)}</ul>}
+        <p className="text-caption text-ink-soft">{seller ? 'Nothing is paid until you verify it. Verified amounts come out of the money held for this job.' : 'The seller checks each one before it earns anything.'}</p>
       </div>)}
       {tab === 'terms' && (<div className="flex flex-col gap-4">
         <p className="flex gap-2 rounded-2xl bg-cream-100 p-4 text-small text-ink-soft"><Ic.Shield width="18" height="18" className="shrink-0" />Frozen when the application was accepted. Edits to the offer don't change this deal.</p>
         <Rows rows={Object.entries(d.terms).map(([k, v]) => [fieldLabel(k), fmtTerm(k, v, cur)])} />
         {d.status !== 'ended' && <div className="grid grid-cols-2 gap-2">{seller ? <Button size="sm" tone="secondary" onClick={() => a.pauseDeal(d)}>{d.status === 'paused' ? 'Resume' : 'Pause'} deal</Button> : <span />}<Button size="sm" tone="danger" onClick={() => a.endDeal(d)}>End deal</Button></div>}
       </div>)}
-      <Sheet open={!!ver} onClose={() => setVer(null)} title="Review delivery" sub={ver && ver.kind}
+      <Sheet open={!!ver} onClose={() => setVer(null)} title="Check proof" sub={ver ? ver.kind + (ver.social ? ' · @' + ver.social.handle : '') : undefined}
         footer={<><Button size="lg" block disabled={busy} onClick={async () => { if (!ver) return; setBusy(true); if (await a.verify(d, ver, Math.round((+amt || 0) * 100))) setVer(null); setBusy(false); }}>Verify{+amt ? ' · ' + money(Math.round(+amt * 100), cur) : ''}</Button><Button tone="secondary" size="lg" block disabled={busy} onClick={async () => { if (!ver) return; setBusy(true); if (await a.reject(d, ver, note.trim())) setVer(null); setBusy(false); }}>Reject</Button></>}>
-        {ver?.media ? <Player src={ver.media} /> : ver?.url && <a href={ver.url} target="_blank" rel="noopener" className="flex items-center gap-2 break-all rounded-2xl bg-cream-100 p-4 text-small font-semibold text-army hover:underline"><Ic.Visit width="16" height="16" className="shrink-0" />{ver.url}</a>}
+        {ver?.media ? (ver.mediaKind === 'image' ? <img src={ver.media} alt="" className="max-h-[50dvh] w-full rounded-2xl object-contain" /> : <Player src={ver.media} />) : ver?.url && <a href={ver.url} target="_blank" rel="noopener" className="flex items-center gap-2 break-all rounded-2xl bg-cream-100 p-4 text-small font-semibold text-army hover:underline"><Ic.Visit width="16" height="16" className="shrink-0" />{ver.url}</a>}
         <Field label="What did it earn?" help={F.budget ? 'Budget left ' + money(left || 0, cur) + (cap ? ' · up to ' + money(cap, cur) + ' per marketer' : '') : 'No budget on this offer, so this is a record only.'}><Input type="number" min="0" step="0.01" pre={(SYM[cur] || '$').trim()} value={amt} onChange={e => setAmt(e.target.value)} placeholder="0.00" /></Field>
         <Field label="Note" aside={<span className="text-caption text-ink-faint">Shown if you reject</span>}><Textarea className="!min-h-[80px]" value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. The post was removed." /></Field>
       </Sheet>
-      <Sheet open={!!vid} onClose={() => setVid(null)} title="Creator video"><Player src={vid?.media} /></Sheet>
+      <Sheet open={!!vid} onClose={() => setVid(null)} title={vid?.kind || 'Proof'} sub={vid?.social ? '@' + vid.social.handle : undefined}>{vid?.mediaKind === 'image' ? <img src={vid.media || ''} alt="" className="max-h-[70dvh] w-full rounded-2xl object-contain" /> : <Player src={vid?.media} />}</Sheet>
     </div>
   );
 }
@@ -172,6 +165,75 @@ function RateCard({ d }: { d: Deal }) {
         {d.marketerId && <button onClick={() => go('creator/' + d.marketerId)} className="text-small font-semibold text-army hover:underline">Profile</button>}</div>
       <Stars value={r?.stars || 0} size={30} onChange={(n) => !busy && save(n)} className="mt-2 -ml-1" />
       {r && <div className="mt-2 flex gap-2"><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Add a short note (optional)" className="h-10 flex-1 rounded-xl border border-cream-300 bg-cream-50 px-3 text-small outline-none focus:border-ink" />{note !== (r.note || '') && <Button size="sm" disabled={busy} onClick={() => save(r.stars)}>Save</Button>}</div>}
+    </div>
+  );
+}
+
+/* what counts as proof for each kind of listing */
+const COUNTS: Record<string, [string, string]> = {
+  traffic: ['Clicks', 'Share the link, then send the post and how many clicks it brought.'],
+  sales: ['Orders', 'Share the link, then send the post and how many orders came from it.'],
+  newsletter: ['Sign-ups', 'Share the sign-up link, then send the post and how many joined.'],
+  story: ['A story', 'Post the story, keep it up 24 hours, then send a screenshot.'],
+  review: ['A review video', 'Post your review, then send the link or the video itself.'],
+  attention: ['Posts', 'Post about it, then send the link.'], commission: ['Orders', 'Share your link, then send how many orders came from it.'],
+  introduction: ['An introduction', 'Introduce a buyer, then send who and when.'],
+};
+function WhatCounts({ type, seller }: { type: string; seller: boolean }) {
+  const [h, t] = COUNTS[type] || COUNTS.traffic!;
+  return <div className="rounded-2xl bg-sage p-4"><div className="text-[11px] font-bold uppercase tracking-[1.5px] text-army">What counts: {h}</div><p className="mt-1 text-small text-ink">{seller ? t.replace(/^Share|^Post|^Introduce/, (w) => 'They ' + w.toLowerCase()).replace(/, then send/, ', then they send') : t}</p></div>;
+}
+
+/* one piece of proof: the screenshot, the video or the link, the account it went out on, and where it stands */
+function Evidence({ x, cur, seller, onOpen, onReview }: { x: Delivery; cur: string; seller: boolean; onOpen: () => void; onReview: () => void }) {
+  const host = x.url ? x.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : '';
+  return (
+    <li className="flex gap-3 rounded-[20px] border border-cream-200 bg-paper p-3">
+      {x.mediaKind === 'image' ? <button onClick={onOpen} className="h-[88px] w-[66px] shrink-0 overflow-hidden rounded-xl bg-cream-100"><img src={x.media || ''} alt="Screenshot" className="h-full w-full object-cover" /></button>
+        : x.mediaKind === 'video' ? <button onClick={onOpen} className="relative h-[88px] w-[66px] shrink-0 overflow-hidden rounded-xl bg-black"><video src={x.media || ''} muted playsInline preload="metadata" className="h-full w-full object-cover opacity-80" /><span className="absolute inset-0 grid place-items-center"><span className="grid h-8 w-8 place-items-center rounded-full bg-white/90 text-black"><Ic.Play width="12" height="12" /></span></span></button>
+        : <span className="grid h-[88px] w-[66px] shrink-0 place-items-center rounded-xl text-[22px] font-bold text-white" style={{ background: SOC[x.social?.platform || ''] || '#2a2736' }}>{x.social ? platName(x.social.platform)[0] : <Ic.Globe width="22" height="22" />}</span>}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-start justify-between gap-2"><span className="text-[14px] font-semibold">{x.kind}</span><Status s={x.status} /></div>
+        {x.social && <span className="text-[12px] text-ink-soft">@{x.social.handle}</span>}
+        {x.proof && x.proof !== x.url && <span className="mt-1 line-clamp-2 text-[13px]">{x.proof}</span>}
+        {x.url && <a href={x.url} target="_blank" rel="noopener" className="mt-1 inline-flex items-center gap-1 truncate text-[12px] font-semibold text-army hover:underline"><Ic.Visit width="13" height="13" />{host}</a>}
+        {x.status === 'rejected' && x.note && <span className="mt-1 text-[12px] text-[#ff8a8a]">{x.note}</span>}
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1.5">
+          <span className="text-[11px] text-ink-faint">{ago(x.at)}</span>
+          {x.amount ? <span className="tnum font-display text-[20px] leading-none text-army">+{money(x.amount, cur)}</span> : seller && x.status === 'pending' ? <Button size="sm" onClick={onReview}>Check</Button> : null}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/* the creator sends proof: a link, a screenshot or a video, from one of their accounts, with a note */
+function ReportBox({ d }: { d: Deal }) {
+  const { a } = useStore();
+  const socials = (a.me?.socials || []).filter(x => !x.is_blocked);
+  const [url, setUrl] = useState(''), [note, setNote] = useState(''), [sid, setSid] = useState(socials[0]?.id || ''), [busy, setBusy] = useState(false);
+  const shot = useRef<HTMLInputElement>(null), vid = useRef<HTMLInputElement>(null);
+  const send = async (file?: File) => {
+    if (!file && !/^https?:\/\/\S+\.\S+/.test(url.trim())) return a.toast('Paste the link to your post, or add a screenshot or video');
+    if (file && file.size > (file.type.startsWith('video/') ? 30 : 5) * 1048576) return a.toast(file.type.startsWith('video/') ? 'Videos can be up to 30 MB' : 'Screenshots can be up to 5 MB');
+    setBusy(true);
+    if (await a.report(d, { url: url.trim() || undefined, note: note.trim() || undefined, file, socialId: sid || undefined })) { setUrl(''); setNote(''); }
+    setBusy(false);
+  };
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void send(f); };
+  return (
+    <div className="flex flex-col gap-3 rounded-[20px] border border-cream-200 bg-paper p-4">
+      <div className="text-[15px] font-bold">Send proof</div>
+      {socials.length > 1 && <Field label="Posted on"><Select value={sid} onChange={setSid} options={socials.map(x => [x.id, platName(x.platform) + ' · @' + x.handle] as const)} /></Field>}
+      <Field label="Link to the post"><Input placeholder="https://" value={url} onChange={e => setUrl(e.target.value)} /></Field>
+      <Field label="Note" aside={<span className="text-caption text-ink-faint">Optional</span>}><Input placeholder="e.g. 6 orders came through my link" value={note} onChange={e => setNote(e.target.value)} maxLength={300} /></Field>
+      <div className="grid grid-cols-3 gap-2">
+        <Button size="sm" disabled={busy} onClick={() => send()}>Send link</Button>
+        <Button size="sm" tone="secondary" disabled={busy} onClick={() => shot.current?.click()}><Ic.Image width="15" height="15" />Screenshot</Button>
+        <Button size="sm" tone="secondary" disabled={busy} onClick={() => vid.current?.click()}><Ic.Play width="12" height="12" />Video</Button>
+      </div>
+      <input ref={shot} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={pick} />
+      <input ref={vid} type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" onChange={pick} />
     </div>
   );
 }

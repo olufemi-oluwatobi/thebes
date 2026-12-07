@@ -38,8 +38,13 @@ const dealA = (r: ApiRelationship): Deal => ({
   marketerVerified: !!r.marketer?.is_verified, unread: r.counts?.unread || 0, deliveries: r.counts?.deliveries || 0, lastAt: r.last_message_at || r.updated_at,
   earned: r.earned_cents ?? null, currency: r.currency || null, cap: r.payout_cap_cents ?? null,
 });
-const delA = (d: ApiDelivery): Delivery => ({ id: d.id, kind: d.type?.slug === 'in_person' ? (d.media ? 'Video' : d.proof_url ? 'Post link' : 'Delivery') : d.type?.name || 'Delivery', slug: d.type?.slug, proof: d.proof_url || d.note || '', url: d.proof_url, media: d.media, video: d.media ? 'Video' : null,
-  status: d.status === 'submitted' ? 'pending' : d.status, amount: d.amount_cents, at: d.created_at, note: d.verification_note });
+const delA = (d: ApiDelivery): Delivery => {
+  const mediaKind = !d.media ? null : d.media_kind === 'proof' || d.media_kind === 'image' ? 'image' as const : 'video' as const;
+  const what = d.type?.slug === 'video' || mediaKind === 'video' ? 'video' : d.type?.slug === 'group_share' ? 'share' : d.type?.slug === 'newsletter' ? 'newsletter' : 'post';
+  const kind = d.social ? platName(d.social.platform) + ' ' + what : d.type?.name || 'Delivery';
+  return { id: d.id, kind, slug: d.type?.slug, mediaKind, social: d.social ? { platform: d.social.platform, handle: d.social.handle } : null, proof: d.note || d.proof_url || '', url: d.proof_url, media: d.media,
+    video: mediaKind === 'video' ? 'Video' : null, status: d.status === 'submitted' ? 'pending' : d.status, amount: d.amount_cents, at: d.created_at, note: d.verification_note };
+};
 const interestA = (i: ApiInterest, offerId?: string): Interest => ({ id: i.id, offer: offerId || i.offer_id, status: i.status, msg: i.message || '', at: i.created_at,
   who: i.marketer ? { name: nameOf(i.marketer.user), country: i.marketer.country, verified: !!i.marketer.is_verified, social: i.social } : null,
   offerTitle: i.offer?.title, relId: i.relationship_id || null });
@@ -292,20 +297,19 @@ function buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProduct
       const r = await run(() => api<{ message: Message }>(`/squad/relationships/${d.id}/messages`, { method: 'POST', body: { body } }));
       if (r) patch((s) => { s.msgs = { ...s.msgs, [d.id]: [...(s.msgs[d.id] || []), r.message] }; s.deals = (s.deals || []).map((x) => x.id === d.id ? { ...x, lastAt: r.message.created_at } : x); });
     },
-    async report(d: Deal, proof: string) {
-      const social = me?.socials?.find((x) => !x.is_blocked);
-      const body = social ? { delivery_type: 'social_post', social_id: social.id, proof_url: proof } : { delivery_type: 'in_person', proof_url: proof };
+    /** report a delivery: a link, a screenshot or a video, on one of the creator's accounts, with an optional note (e.g. "6 orders") */
+    async report(d: Deal, p: { url?: string; note?: string; file?: File; socialId?: string }) {
+      const social = p.socialId ? me?.socials?.find((x) => x.id === p.socialId) : me?.socials?.find((x) => !x.is_blocked);
+      let media_id: string | undefined, video = false;
+      if (p.file) {
+        video = p.file.type.startsWith('video/');
+        toast(video ? 'Uploading video…' : 'Uploading screenshot…');
+        const m = await act.uploadMedia(p.file, video ? 'creator_video' : 'proof'); if (!m) return false;
+        media_id = m.id;
+      }
+      const body = { delivery_type: social ? (video ? 'video' : 'social_post') : 'in_person', social_id: social?.id, proof_url: p.url || undefined, note: p.note || undefined, media_id };
       const r = await run(() => api(`/squad/relationships/${d.id}/deliveries`, { method: 'POST', body }));
-      if (r) { await act.loadDeal(d.id); toast('Reported. Waiting for the seller to verify.'); }
-      return !!r;
-    },
-    async uploadVideo(d: Deal, file: File) {
-      toast('Uploading video…');
-      const m = await act.uploadMedia(file, 'creator_video'); if (!m) return false;
-      const social = me?.socials?.find((x) => !x.is_blocked);
-      const body = social ? { delivery_type: 'video', social_id: social.id, media_id: m.id } : { delivery_type: 'in_person', media_id: m.id };
-      const r = await run(() => api(`/squad/relationships/${d.id}/deliveries`, { method: 'POST', body }));
-      if (r) { await act.loadDeal(d.id); toast('Video sent for review'); }
+      if (r) { await act.loadDeal(d.id); toast('Sent. Waiting for the seller to check it.'); }
       return !!r;
     },
     async verify(d: Deal, x: Delivery, amount?: number | null) {

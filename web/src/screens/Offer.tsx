@@ -80,6 +80,7 @@ export default function Offer({ id }: { id: string }) {
             {o.files?.length > 0 && <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">{o.files.map(f => <a key={f.id} href={f.url} target="_blank" rel="noreferrer" className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-cream-100">{f.kind === 'image' ? <img src={f.url} alt="" className="h-full w-full object-cover" /> : <><video src={f.url} muted playsInline preload="metadata" className="h-full w-full object-cover" /><span className="absolute inset-0 grid place-items-center"><span className="grid h-8 w-8 place-items-center rounded-full bg-black/50 text-white"><Ic.Play width="12" height="12" /></span></span></>}</a>)}</div>}
             <div className="mt-4 flex gap-3 rounded-2xl bg-sage p-4"><Ic.Wallet width="20" height="20" className="shrink-0 text-army" /><p className="text-small font-semibold text-army">{earnLine(o.type, o.terms, F.cur)}</p></div>
           </Card>
+          {mine && <Working o={o} />}
           {mine ? (
             <Card title="Applications" sub={ints.length ? 'Review each one to accept or deny.' : undefined} action={ints.length ? <span className="text-small font-semibold text-ink-soft">{ints.filter(i => i.status === 'pending').length} pending</span> : null}>
               {ints.length ? <div className="-mx-3 flex flex-col">{ints.map(i => (
@@ -95,7 +96,7 @@ export default function Offer({ id }: { id: string }) {
             </Card>
           )}
           <Card title="About the product" action={<button onClick={() => go('product/' + o.pid)} className="text-small font-semibold text-army hover:underline">View</button>}>
-            <div className="flex items-start gap-4"><ProductArt p={p} fit={0.5} className="h-16 w-[85px] shrink-0 rounded-2xl" /><div className="min-w-0"><div className="font-semibold">{p.name}</div><div className="text-small text-ink-soft">{kindOf(p.kind)[2]}</div>{p.desc && <p className="mt-2 line-clamp-3 text-small text-ink/80">{p.desc}</p>}</div></div>
+            <div className="flex items-start gap-4"><ProductArt p={p} fit={0.5} className="h-16 w-[85px] shrink-0 rounded-2xl" /><div className="min-w-0"><div className="font-semibold">{p.name}</div><div className="text-small text-ink-soft">{kindOf(p.kind)[1]}</div>{p.desc && <p className="mt-2 line-clamp-3 text-small text-ink/80">{p.desc}</p>}</div></div>
             {factsOf(p).length > 0 && <div className="mt-4"><Rows rows={factsOf(p)} /></div>}
           </Card>
           <Card title="Terms"><Rows rows={Object.entries(o.terms).map(([k, v]) => [fieldLabel(k), fmtTerm(k, v, F.cur)])} /></Card>
@@ -120,12 +121,42 @@ export default function Offer({ id }: { id: string }) {
               {F.budget ? (<>
                 {!F.funded && <p className="mb-4 rounded-2xl bg-[#ffd59a]/10 p-3 text-small text-[#ffd59a]">Pay {money(F.due, F.cur)} to put the budget in. We'll email you how to pay, and the offer opens once it lands.</p>}
                 <div className="mb-2 flex justify-between text-small"><span className="text-ink-soft">{Math.round(F.spent / F.budget * 100)}% spent</span><span className="tnum font-semibold">{money(F.spent, F.cur)} / {money(F.budget, F.cur)}</span></div><Bar pct={F.spent / F.budget * 100} />
-                <div className="mt-3"><Rows rows={[['Listing fee (' + FEE / 100 + '%)', money(F.fee, F.cur)], ['Total to pay', money(F.due, F.cur)]]} /></div></>) : <p className="text-small text-ink-soft">No budget set. You settle payouts directly with each marketer.</p>}
+                <div className="mt-3"><Rows rows={[['Listing fee (' + FEE / 100 + '%)', money(F.fee, F.cur)], ['Total to pay', money(F.due, F.cur)]]} /></div></>) : (o.job ? (() => { const ds = (S.deals || []).filter(d => d.offer === o.id), paid = ds.reduce((n, d) => n + (d.earned || 0), 0), live = ds.filter(d => d.status !== 'ended').length, fee = Math.round(o.job * FEE / 10000);
+                return <Rows rows={[['Per creator', money(o.job, F.cur)], ['Fee per creator (' + FEE / 100 + '%)', money(fee, F.cur)], ['Creators taken on', String(live)], ['Held when taken on', money(live * o.job, F.cur)], ['Paid out so far', money(paid, F.cur)]]} />; })()
+                : <p className="text-small text-ink-soft">No budget set. You settle payouts directly with each marketer.</p>)}
             </Card>
           )}
         </aside>
       </div>
       <Sheet open={demo} onClose={() => setDemo(false)} title={p.name + ' demo'}><Player src={p.videoUrl} /></Sheet>
     </Page>
+  );
+}
+
+/* the creators working on this listing, each with the proof they sent and what it earned */
+function Working({ o }: { o: { id: string; fin: { cur: string } } }) {
+  const { S, a } = useStore();
+  const deals = (S.deals || []).filter(d => d.offer === o.id);
+  useEffect(() => { deals.forEach(d => { if (!S.dels[d.id]) a.loadDels(d.id); }); }, [deals.map(d => d.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!deals.length) return null;
+  return (
+    <Card title="Creators on this listing" sub="Their proof, newest first. Tap one to open the deal.">
+      <ul className="-mx-1 flex flex-col">{deals.map((d, i) => { const dels = S.dels[d.id] || [], cur = d.currency || o.fin.cur, waiting = dels.filter(x => x.status === 'pending').length; return (
+        <li key={d.id} className={i ? 'border-t border-cream-200' : ''}>
+          <button onClick={() => go('chats/' + d.id)} className="flex w-full flex-col gap-3 rounded-2xl px-1 py-3 text-left transition hover:bg-white/[.03]">
+            <span className="flex items-center gap-3"><Avatar name={d.marketerName} size={40} />
+              <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 font-semibold">{d.marketerName}{d.marketerVerified && <Verified />}</span>
+                <span className="block text-small text-ink-soft">{d.earned ? money(d.earned, cur) + ' paid' : 'Nothing paid yet'}{waiting ? ' · ' + waiting + ' to check' : ''}</span></span>
+              <Status s={d.status} /></span>
+            {dels.length > 0 && <span className="no-scrollbar flex gap-2 overflow-x-auto">{dels.slice(0, 6).map(x => (
+              <span key={x.id} className="relative h-[96px] w-[72px] shrink-0 overflow-hidden rounded-xl border border-cream-200 bg-cream-100">
+                {x.mediaKind === 'image' ? <img src={x.media || ''} alt="" className="h-full w-full object-cover" />
+                  : x.mediaKind === 'video' ? <><video src={x.media || ''} muted playsInline preload="metadata" className="h-full w-full object-cover" /><span className="absolute inset-0 grid place-items-center"><span className="grid h-7 w-7 place-items-center rounded-full bg-white/90 text-black"><Ic.Play width="11" height="11" /></span></span></>
+                  : <span className="grid h-full w-full place-items-center p-1 text-center text-[10px] font-semibold leading-tight text-ink-soft"><span><Ic.Visit width="16" height="16" className="mx-auto mb-1 text-army" />{x.kind}</span></span>}
+                <span className={'absolute inset-x-0 bottom-0 py-0.5 text-center text-[10px] font-bold ' + (x.status === 'verified' ? 'bg-army text-onarmy' : x.status === 'rejected' ? 'bg-[#ff8a8a] text-black' : 'bg-black/70 text-[#ffd59a]')}>{x.status === 'verified' ? (x.amount ? '+' + money(x.amount, cur) : 'Verified') : x.status === 'rejected' ? 'Rejected' : 'To check'}</span>
+              </span>))}</span>}
+          </button>
+        </li>); })}</ul>
+    </Card>
   );
 }

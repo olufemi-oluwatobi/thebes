@@ -24,7 +24,9 @@ export default function Profile() {
   if (S.auth === 'out' || !u) return <Page><h1 className="mb-2 font-display text-[42px] uppercase leading-[.95]">Profile<br /><span className="font-italic text-[36px] normal-case italic text-ink-soft">your squad card.</span></h1><Empty icon={<Ic.Me />} title="Sign in" text="Post offers, apply to promote them and track what you earn." action={<Button onClick={() => a.openSignin()}>Sign in</Button>} /></Page>;
   const hasRole = seller ? a.hasSeller : a.hasMarketer;
   const deals = S.deals || [];
-  const earned = deals.reduce((n, d) => n + (d.earned || 0), 0);
+  // what was earned (or paid out), per currency: a deal in naira and one in dollars are never added together
+  const byCur = deals.reduce<Record<string, number>>((m, d) => { if (d.earned) m[d.currency || 'USD'] = (m[d.currency || 'USD'] || 0) + d.earned; return m; }, {});
+  const earned = Object.entries(byCur).map(([c, v]) => money(v, c)).join(' + ') || money(0);
   const recv = S.recv || [], sent = S.sent || [], pend = recv.filter(i => i.status === 'pending').length;
   const myOffers = (S.myOfferIds || []).map(id => offerOf(S, id)).filter((o): o is Offer => !!o), myProducts = (S.myProductIds || []).map(id => prodOf(S, id)).filter((p): p is Product => !!p);
   const tabs: [string, string, number?][] = seller ? [['deals', 'Deals'], ['inbox', 'Applications', pend], ['offers', 'Listings'], ['products', 'Products']] : [['deals', 'Deals'], ['inbox', 'Applications'], ['socials', 'Socials']];
@@ -69,7 +71,7 @@ export default function Profile() {
       {!hasRole ? (
         <Card className="mt-6"><Empty icon={seller ? <Ic.Box /> : <Ic.Tag />} title={seller ? 'Sell with the squad' : 'Promote and get paid'} text={seller ? 'Create a seller account to add products and post listings.' : 'Set up a marketer profile to apply to offers.'} action={<Button onClick={() => seller ? (afterSeller.set('plus'), go('plus/seller')) : a.openSetup('marketer')}>{seller ? 'Create seller account' : 'Create marketer account'}</Button>} /></Card>
       ) : (<>
-        <StatGroup className="mt-6" items={[[money(earned), seller ? 'Paid out' : 'Earned'], [deals.filter(d => d.status === 'active').length, 'Active deals'], seller ? [pend, 'To review'] : [sent.filter(i => i.status === 'pending').length, 'Pending']]} />
+        <StatGroup className="mt-6" items={[[earned, seller ? 'Paid out' : 'Earned'], [deals.filter(d => d.status === 'active').length, 'Active deals'], seller ? [pend, 'To review'] : [sent.filter(i => i.status === 'pending').length, 'Pending']]} />
         <Tabs value={t} onChange={setTab} items={tabs} className="mb-3 mt-6" />
         <Card pad={false} className="overflow-hidden">{list}</Card>
       </>)}
