@@ -21,10 +21,13 @@ type TabKey = 'feed' | 'chats' | 'plus' | 'wallet' | 'me';
 const TABS: [TabKey, string, Icon][] = [['feed', 'Feed', Ic.Feed], ['chats', 'Chats', Ic.Chat], ['plus', 'Create', Ic.Plus], ['wallet', 'Wallet', Ic.Wallet], ['me', 'Profile', Ic.Me]];
 const tabOf = (n: string) => ({ offer: 'feed', deal: 'chats', product: 'me', signin: 'feed', topup: 'wallet', '': 'feed' } as Record<string, string>)[n] ?? n;
 
+// #signin/<route> signs in, then lands on <route> (links from the home page use this)
+const WHY: Record<string, string> = { 'plus/social': 'Join the squad', plus: 'List a product' };
+
 export default function App() {
   const r = useRoute();
   const { S, a } = useStore();
-  useEffect(() => { if (r.n === 'signin') { if (S.auth === 'out') a.openSignin(); else if (S.auth === 'in') go('feed'); } if (r.n === 'sell') go('plus'); if (r.n === 'board') go('feed'); }, [r.n, S.auth]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (r.n === 'signin') { const to = r.a || 'feed'; if (S.auth === 'out') { if (r.a) { try { localStorage.setItem('gs_next', '#' + r.a); } catch { /* storage off */ } } a.openSignin(WHY[r.a]); } else if (S.auth === 'in') go(to); } if (r.n === 'sell') go('plus'); if (r.n === 'board') go('feed'); }, [r.n, S.auth]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (S.auth === 'in' && !S.deals) a.loadDeals(); }, [S.auth, S.role, !!S.deals]); // eslint-disable-line react-hooks/exhaustive-deps
   // after the email link signs someone in, take them back to what they were doing
   useEffect(() => { if (S.auth !== 'in') return; let n: string | null = null; try { n = localStorage.getItem('gs_next'); localStorage.removeItem('gs_next'); } catch { /* storage off */ } if (n && n !== location.hash) location.hash = n; }, [S.auth]);
