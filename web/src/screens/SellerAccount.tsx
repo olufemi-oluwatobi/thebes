@@ -67,9 +67,9 @@ export default function SellerAccount() {
         <aside className="flex flex-col gap-3 lg:sticky lg:top-0 lg:self-start">
           <div className="text-small font-semibold text-ink-soft">How creators see you</div>
           <Card>
-            <div className="flex items-center gap-3"><Avatar name={f.company || 'Brand'} size={56} /><div className="min-w-0"><div className="truncate text-subhead font-semibold">{f.company || 'Your brand'}</div><div className="truncate text-small text-ink-soft">{[f.industry, where].filter(Boolean).join(' · ') || 'Seller'}</div></div></div>
+            <div className="flex items-center gap-3"><Avatar name={f.company || 'Brand'} size={56} /><div className="min-w-0"><div className="[overflow-wrap:anywhere] text-subhead font-semibold">{f.company || 'Your brand'}</div><div className="[overflow-wrap:anywhere] text-small text-ink-soft">{[f.industry, where].filter(Boolean).join(' · ') || 'Seller'}</div></div></div>
             {f.description && <p className="mt-4 line-clamp-4 whitespace-pre-line text-small text-ink/80">{f.description}</p>}
-            {f.website && <div className="mt-4 flex items-center gap-2 text-small font-semibold text-army"><Ic.Globe width="16" height="16" /><span className="truncate">{f.website.replace(/^https?:\/\//, '')}</span></div>}
+            {f.website && <div className="mt-4 flex items-center gap-2 text-small font-semibold text-army"><Ic.Globe width="16" height="16" /><span className="[overflow-wrap:anywhere]">{f.website.replace(/^https?:\/\//, '')}</span></div>}
           </Card>
           {!editing && <p className="px-1 text-caption text-ink-faint">Next: add your first product.</p>}
         </aside>

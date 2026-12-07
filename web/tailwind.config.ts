@@ -31,6 +31,8 @@ export default ({
         lift:'0 2px 4px rgb(31 42 25 / .06), 0 16px 36px -14px rgb(31 42 25 / .24)',
         pop:'0 24px 60px -16px rgb(18 26 14 / .45)',
       },
+      // hairline borders everywhere (border, border-2, border-t…): 0.2px draws one device pixel on phones
+      borderWidth: { DEFAULT:'0.2px', '2':'0.2px' },
       borderRadius: { xl:'14px','2xl':'18px','3xl':'24px', card:'14px' },
     },
   },

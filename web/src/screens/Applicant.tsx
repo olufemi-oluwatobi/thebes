@@ -51,7 +51,7 @@ export default function Applicant({ id }: { id: string }) {
         : i.relationship_id && i.status === 'accepted' ? <Button size="lg" block onClick={() => go('chats/' + i.relationship_id)}>Open the deal</Button> : null}>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
         <button onClick={() => go('offer/' + i.offer_id)} className="flex items-center gap-3 rounded-[20px] border border-cream-200 bg-paper p-4 text-left">
-          <span className="min-w-0 flex-1"><span className="block text-[11px] font-bold uppercase tracking-[1.5px] text-ink-faint">Applied for</span><span className="mt-1 block truncate font-semibold">{i.offer.title}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-[11px] font-bold uppercase tracking-[1.5px] text-ink-faint">Applied for</span><span className="mt-1 block [overflow-wrap:anywhere] font-semibold">{i.offer.title}</span></span>
           <Chip tone="sage">{GOALS.find((g) => g[0] === i.offer.type)?.[1] || i.offer.type}</Chip><Ic.Chev width="18" height="18" className="text-ink-faint" /></button>
         {i.message && <div className="rounded-[20px] bg-cream-100 p-4"><div className="text-[11px] font-bold uppercase tracking-[1.5px] text-ink-faint">Their note</div><p className="mt-1 font-italic text-[22px] italic leading-snug">“{i.message}”</p></div>}
         {!pending && <div className={cx('rounded-card p-4 text-small font-semibold', i.status === 'accepted' ? 'bg-sage text-army' : 'bg-cream-100 text-ink-soft')}>{i.status === 'accepted' ? 'You took ' + name + ' on.' : i.status === 'denied' ? 'You passed on this application.' : 'This application was withdrawn.'}</div>}

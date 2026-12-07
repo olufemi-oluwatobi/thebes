@@ -64,7 +64,7 @@ export default function App() {
         <div className="flex-1" />
         {u ? (
           <div className="rounded-[20px] border border-cream-200 bg-paper p-3">
-            <button onClick={() => go('me')} className="flex w-full items-center gap-3 text-left"><Avatar name={u.name} size={36} /><div className="min-w-0"><div className="truncate text-[14px] font-semibold">{u.name}</div><div className="truncate text-[12px] text-ink-soft">{u.email}</div></div></button>
+            <button onClick={() => go('me')} className="flex w-full items-center gap-3 text-left"><Avatar name={u.name} size={36} /><div className="min-w-0"><div className="[overflow-wrap:anywhere] text-[14px] font-semibold">{u.name}</div><div className="[overflow-wrap:anywhere] text-[12px] text-ink-soft">{u.email}</div></div></button>
             {both ? <><div className="mt-3 text-[11px] font-bold uppercase tracking-[1.5px] text-ink-faint">Working as</div>
               <div className="mt-1.5"><Segmented<Role> value={S.role} onChange={(v) => v !== S.role && a.setRole(v)} items={[['marketer', 'Marketer'], ['seller', 'Seller']]} /></div></>
               : <button onClick={() => a.hasSeller ? a.openSetup('marketer') : go('plus/seller')} className="mt-3 text-[12px] font-semibold text-army hover:underline">{a.hasSeller ? 'Also promote offers' : a.hasMarketer ? 'Create a seller account' : 'Set up your profile'}</button>}

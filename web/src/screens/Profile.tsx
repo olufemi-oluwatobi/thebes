@@ -11,7 +11,7 @@ import { afterSeller } from '../ui/wizard';
 import { CreatorDetails, VerifySheet } from '../ui/creatorEdit';
 
 const Row = ({ onClick, lead, title, sub, trail, first }: { onClick?: () => void; lead: ReactNode; title: ReactNode; sub?: ReactNode; trail?: ReactNode; first?: boolean }) => (
-  <button onClick={onClick} className={cx('flex min-h-[76px] w-full items-center gap-4 px-5 py-3 text-left transition hover:bg-white/[.03] sm:px-6', !first && 'border-t border-cream-200')}>{lead}<div className="min-w-0 flex-1"><div className="truncate font-semibold">{title}</div><div className="mt-0.5 truncate text-small text-ink-soft">{sub}</div></div>{trail}</button>
+  <button onClick={onClick} className={cx('flex min-h-[76px] w-full items-center gap-4 px-5 py-3 text-left transition hover:bg-white/[.03] sm:px-6', !first && 'border-t border-cream-200')}>{lead}<div className="min-w-0 flex-1"><div className="[overflow-wrap:anywhere] font-semibold">{title}</div><div className="mt-0.5 [overflow-wrap:anywhere] text-small text-ink-soft">{sub}</div></div>{trail}</button>
 );
 const Thumb = ({ p }: { p?: ProductLite }) => <ProductArt p={p || { category: 'other' }} fit={0.55} className="h-12 w-16 shrink-0 rounded-xl" />;
 
@@ -54,15 +54,15 @@ export default function Profile() {
   return (
     <Page>
       <header className="flex items-center justify-end gap-2">
-        {a.isAdmin && <button onClick={() => go('admin')} className="flex h-9 items-center rounded-full border border-cream-300 px-3 text-[13px] font-semibold">Admin</button>}
-        <button onClick={() => { setName(u.name); setEdit(true); }} className="flex h-9 items-center rounded-full border border-cream-300 px-3 text-[13px] font-semibold">Edit</button>
-        <button onClick={a.signOut} className="flex h-9 items-center rounded-full border border-cream-300 px-3 text-[13px] font-semibold">Sign out</button>
+        {a.isAdmin && <Button size="sm" tone="secondary" onClick={() => go('admin')}>Admin</Button>}
+        <Button size="sm" tone="secondary" onClick={() => { setName(u.name); setEdit(true); }}>Edit</Button>
+        <Button size="sm" tone="secondary" onClick={a.signOut}>Sign out</Button>
       </header>
       <section className="mt-4 flex items-center gap-4">
         <Avatar name={u.name} size={76} />
         <div className="min-w-0">
-          <h1 className="flex items-center gap-2 truncate font-display text-[32px] uppercase leading-none">{u.name}{u.verified && <Verified />}</h1>
-          <p className="mt-1 truncate text-[14px] text-ink-soft">{u.email}</p>
+          <h1 className="flex items-center gap-2 [overflow-wrap:anywhere] font-display text-[26px] uppercase leading-[1.05]">{u.name}{u.verified && <Verified />}</h1>
+          <p className="mt-1 [overflow-wrap:anywhere] text-[14px] text-ink-soft">{u.email}</p>
         </div>
       </section>
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-ink-soft">{facts.map(([i, l]) => <li key={l} className="flex items-center gap-1.5">{i}{l}</li>)}</ul>
@@ -102,7 +102,7 @@ function Stores() {
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-3"><span className="font-semibold">Gumroad</span>{g ? <Status s={g.last_event_at ? 'active' : 'pending'} /> : <Button size="sm" onClick={async () => { const r = await a.connectStore('gumroad'); if (r) setSrc([...(src || []), r.source]); }}>Connect</Button>}</div>
           {g?.ping_url && <>
-            <button onClick={() => copy(g.ping_url!)} className="flex h-12 items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-3 text-left"><span className="min-w-0 flex-1 truncate font-mono text-[12px]">{g.ping_url}</span><span className="text-caption font-bold text-army">Copy</span></button>
+            <button onClick={() => copy(g.ping_url!)} className="flex h-12 items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-3 text-left"><span className="min-w-0 flex-1 [overflow-wrap:anywhere] font-mono text-[12px]">{g.ping_url}</span><span className="text-caption font-bold text-army">Copy</span></button>
             <p className="text-caption text-ink-soft">In Gumroad, open Settings, then Advanced, and paste this into Ping. {g.last_event_at ? 'Last sale heard ' + new Date(g.last_event_at).toLocaleString() + '.' : 'Nothing heard yet.'}</p></>}
         </div>
         <div className="border-t border-cream-200 pt-4"><div className="font-semibold">Amazon</div>

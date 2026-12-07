@@ -17,7 +17,7 @@ html,body,#root{height:100%}
 :root{color-scheme:dark;
   /* green stays the brand colour; the surfaces are Listiegram's ink */
   --army:203 214 168;--army-600:185 198 144;--onarmy:18 26 14;
-  --sage:38 48 33;--sage-50:24 30 22;--sage-100:31 39 27;--sage-200:46 58 38;--sage-700:183 204 140;
+  --sage:30 46 20;--sage-50:20 30 15;--sage-100:25 38 18;--sage-200:39 58 27;--sage-700:183 204 140;
   --cream-50:13 12 20;--cream-100:29 26 43;--cream-200:42 39 54;--cream-300:52 48 63;
   --ink:244 241 234;--ink-soft:167 163 181;--ink-faint:117 113 138;--paper:21 19 30}
 body{background:rgb(var(--cream-50));color:rgb(var(--ink))}

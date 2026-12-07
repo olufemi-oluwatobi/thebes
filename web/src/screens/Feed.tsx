@@ -68,7 +68,7 @@ export default function Feed() {
                       <span className="text-[11px] font-bold tracking-[1.5px] text-army">TOP OFFER</span>
                       <span className="font-display text-[26px] uppercase leading-none lg:text-[34px]">{top.p.name}</span>
                       <span className="text-[13px] leading-snug text-ink-soft">{top.o.title}</span>
-                      <span className="truncate text-[12px] text-ink-faint">{top.o.co} · {left(top.o)}</span>
+                      <span className="[overflow-wrap:anywhere] text-[12px] text-ink-faint">{top.o.co} · {left(top.o)}</span>
                       <span className="mt-auto inline-flex h-9 w-fit items-center rounded-full bg-army px-3.5 text-[13px] font-bold text-onarmy">See offer</span>
                     </span>
                   </span>
@@ -79,8 +79,8 @@ export default function Feed() {
                   <button key={o.id} onClick={() => go('offer/' + o.id)} className="group flex min-w-0 flex-col gap-2 text-left">
                     <span className="overflow-hidden rounded-2xl border border-cream-200 transition group-hover:border-ink-soft"><OfferCard o={o} p={p} /></span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[14px] font-semibold">{p.name}</span>
-                      <span className="block truncate text-[12px] text-ink-soft">{o.co} · {left(o)}</span>
+                      <span className="block [overflow-wrap:anywhere] text-[14px] font-semibold">{p.name}</span>
+                      <span className="block [overflow-wrap:anywhere] text-[12px] text-ink-soft">{o.co} · {left(o)}</span>
                     </span>
                   </button>
                 ))}

@@ -29,7 +29,7 @@ const B = {
   tone: {
     primary: 'bg-army text-onarmy hover:bg-army-600',
     sage: 'bg-sage text-army hover:bg-sage-200',
-    secondary: 'border border-cream-300 bg-transparent text-ink hover:border-ink-soft',
+    secondary: 'border border-army/30 bg-sage text-army hover:bg-sage-200',
     soft: 'bg-cream-100 text-ink hover:bg-cream-200',
     ghost: 'text-ink-soft hover:bg-white/5 hover:text-ink',
     danger: 'border border-[#ff8a8a]/40 text-[#ff8a8a] hover:bg-[#ff8a8a]/10',
@@ -88,7 +88,7 @@ export const Rows = ({ rows }: { rows: RowT[] }) => (
 );
 export const StatGroup = ({ items, className }: { items: [ReactNode, string][]; className?: string }) => (
   <dl className={cx('grid gap-6', className)} style={{ gridTemplateColumns: `repeat(${items.length},minmax(0,1fr))` }}>
-    {items.map(([v, l]) => <div key={l} className="min-w-0"><dd className="tnum truncate font-display text-[30px] leading-none text-ink">{v}</dd><dt className="mt-1.5 truncate text-[12px] text-ink-soft">{l}</dt></div>)}
+    {items.map(([v, l]) => <div key={l} className="min-w-0"><dd className="tnum [overflow-wrap:anywhere] font-display text-[24px] leading-[1.05] text-ink">{v}</dd><dt className="mt-1.5 [overflow-wrap:anywhere] text-[12px] text-ink-soft">{l}</dt></div>)}
   </dl>
 );
 /* category chip: outlined; status: dot + label. They never look alike. */
@@ -137,10 +137,10 @@ export const Pills = <K extends string>({ value, onChange, items, multi }: { val
 export const Radio = ({ on }: { on: boolean }) => <span className={cx('grid h-5 w-5 shrink-0 place-items-center rounded-full transition', on ? 'bg-army' : 'ring-2 ring-inset ring-cream-300')}>{on && <span className="h-2 w-2 rounded-full bg-onarmy" />}</span>;
 export type TabItem<K extends string> = readonly [K, ReactNode, number?];
 export const Tabs = <K extends string>({ value, onChange, items, className }: { value: K; onChange: (v: K) => void; items: readonly TabItem<K>[]; className?: string }) => (
-  <div role="tablist" className={cx('no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0', className)}>
+  <div role="tablist" className={cx('no-scrollbar flex gap-5 overflow-x-auto border-b border-cream-300', className)}>
     {items.map(([k, l, n]) => (
-      <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => onChange(k)} className={cx('inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition', value === k ? 'border-army bg-army text-onarmy' : 'border-cream-300 text-ink hover:border-ink-soft')}>
-        {l}{n ? <span className={cx('grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-bold', value === k ? 'bg-onarmy text-army' : 'bg-ember text-white')}>{n}</span> : null}
+      <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => onChange(k)} className={cx('-mb-px inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-[1.5px] text-[12px] font-semibold transition', value === k ? 'border-army text-army' : 'border-transparent text-ink-soft hover:text-ink')}>
+        {l}{n ? <span className="grid h-4 min-w-4 place-items-center rounded-full bg-ember px-1 text-[10px] font-bold text-white">{n}</span> : null}
       </button>
     ))}
   </div>
@@ -200,7 +200,7 @@ export function Page({ crumb, onBack, right, sub, children, width = 'wide', bar,
         <header className="z-10 flex h-[62px] shrink-0 items-center bg-cream-50/90 pt-[env(safe-area-inset-top)] backdrop-blur">
           <div className={cx('mx-auto flex w-full items-center gap-2 px-4 sm:px-8', W[width])}>
             <button onClick={onBack} aria-label="Back" className="-ml-2 grid h-11 w-11 place-items-center rounded-full text-ink transition hover:bg-white/5"><Ic.Back width="22" height="22" /></button>
-            <h1 className="min-w-0 flex-1 truncate text-[16px] font-bold">{crumb}</h1>{right}
+            <h1 className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[16px] font-bold">{crumb}</h1>{right}
           </div>
         </header>
       )}

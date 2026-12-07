@@ -36,8 +36,8 @@ function List({ deals, active }: { deals: Deal[] | null; active?: string }) {
           <button key={d.id} onClick={() => go('chats/' + d.id)} className={cx('flex w-full items-start gap-3 rounded-card px-3 py-3 text-left transition', active === d.id ? 'bg-cream-100' : 'hover:bg-white/[.04]')}>
             <Avatar name={other} size={44} />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2"><span className={cx('truncate', d.unread ? 'font-bold' : 'font-semibold')}>{other}</span><span className="tnum shrink-0 text-caption text-ink-faint">{ago(d.lastAt)}</span></div>
-              <div className="mt-0.5 flex items-center gap-2"><span className={cx('truncate text-small', d.unread ? 'font-semibold text-ink' : 'text-ink-soft')}>{d.offerTitle}</span>{d.status !== 'active' && <Status s={d.status} />}{d.unread > 0 && <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-ember px-1.5 text-[11px] font-bold text-white">{d.unread}</span>}</div>
+              <div className="flex items-center justify-between gap-2"><span className={cx('[overflow-wrap:anywhere]', d.unread ? 'font-bold' : 'font-semibold')}>{other}</span><span className="tnum shrink-0 text-caption text-ink-faint">{ago(d.lastAt)}</span></div>
+              <div className="mt-0.5 flex items-center gap-2"><span className={cx('[overflow-wrap:anywhere] text-small', d.unread ? 'font-semibold text-ink' : 'text-ink-soft')}>{d.offerTitle}</span>{d.status !== 'active' && <Status s={d.status} />}{d.unread > 0 && <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-ember px-1.5 text-[11px] font-bold text-white">{d.unread}</span>}</div>
             </div>
           </button>); })}
       </div>
@@ -58,7 +58,7 @@ function Conversation({ d, onInfo, onBack }: { d: Deal; onInfo: () => void; onBa
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-cream-200 bg-cream-50/90 px-3 backdrop-blur-md sm:px-5">
         <IconButton size="sm" label="Back" className="md:hidden" onClick={onBack}><Ic.Back width="20" height="20" /></IconButton>
         <Avatar name={other} size={40} />
-        <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 font-semibold leading-5"><span className="truncate">{other}</span>{verified && <Verified />}</div><button onClick={() => go('offer/' + o.id)} className="block max-w-full truncate text-caption text-ink-soft hover:text-ink">{o.title}</button></div>
+        <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 font-semibold leading-5"><span className="[overflow-wrap:anywhere]">{other}</span>{verified && <Verified />}</div><button onClick={() => go('offer/' + o.id)} className="block max-w-full [overflow-wrap:anywhere] text-caption text-ink-soft hover:text-ink">{o.title}</button></div>
         <IconButton size="sm" tone="soft" label="Deal details" className="xl:hidden" onClick={onInfo}><Ic.Info width="20" height="20" /></IconButton>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -212,7 +212,7 @@ function TrackBox({ d, cur, seller }: { d: Deal; cur: string; seller: boolean })
   return (
     <div className="flex flex-col gap-3 rounded-[20px] border border-cream-200 bg-paper p-4">
       <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-bold uppercase tracking-[1.5px] text-ink-faint">{seller ? 'Their link' : 'Your link'}</span>{t.link.is_blocked && <Status s="paused" />}</div>
-      <button onClick={copy} className="flex h-12 items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-3 text-left"><Ic.Visit width="16" height="16" className="shrink-0 text-army" /><span className="min-w-0 flex-1 truncate font-mono text-[13px]">{t.link.url.replace(/^https?:\/\//, '')}</span><span className="text-caption font-bold text-army">Copy</span></button>
+      <button onClick={copy} className="flex h-12 items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-3 text-left"><Ic.Visit width="16" height="16" className="shrink-0 text-army" /><span className="min-w-0 flex-1 [overflow-wrap:anywhere] font-mono text-[13px]">{t.link.url.replace(/^https?:\/\//, '')}</span><span className="text-caption font-bold text-army">Copy</span></button>
       <div className="text-caption text-ink-soft">Sends people to <span className="break-all text-ink">{(t.link.destination || t.link.default_destination || 'the offer page').replace(/^https?:\/\//, '')}</span>{seller && <> · <button className="font-semibold text-army" onClick={() => { setDest(t.link.destination || ''); setEdit(true); }}>Change</button></>}</div>
       <dl className="grid grid-cols-3 gap-2">{tiles.map(([v, l]) => <div key={l} className="rounded-xl bg-cream-100 p-3"><dd className="tnum font-display text-[24px] leading-none">{v}</dd><dt className="mt-1 text-[11px] leading-tight text-ink-soft">{l}</dt></div>)}</dl>
       {isSales && t.sales.recent.length > 0 && <ul className="flex flex-col gap-1 text-caption">{t.sales.recent.slice(0, 4).map(x => <li key={x.id} className="flex items-center justify-between gap-2"><span className="text-ink-soft">{x.source === 'gumroad' ? 'Gumroad' : 'Amazon report'} · {ago(x.created_at)}{x.orders > 1 ? ' · ' + x.orders + ' orders' : ''}</span>
@@ -245,7 +245,7 @@ function Evidence({ x, cur, seller, onOpen, onReview }: { x: Delivery; cur: stri
         <div className="flex items-start justify-between gap-2"><span className="text-[14px] font-semibold">{x.kind}</span><Status s={x.status} /></div>
         {x.social && <span className="text-[12px] text-ink-soft">@{x.social.handle}</span>}
         {x.proof && x.proof !== x.url && <span className="mt-1 line-clamp-2 text-[13px]">{x.proof}</span>}
-        {x.url && <a href={x.url} target="_blank" rel="noopener" className="mt-1 inline-flex items-center gap-1 truncate text-[12px] font-semibold text-army hover:underline"><Ic.Visit width="13" height="13" />{host}</a>}
+        {x.url && <a href={x.url} target="_blank" rel="noopener" className="mt-1 inline-flex items-center gap-1 [overflow-wrap:anywhere] text-[12px] font-semibold text-army hover:underline"><Ic.Visit width="13" height="13" />{host}</a>}
         {x.status === 'rejected' && x.note && <span className="mt-1 text-[12px] text-[#ff8a8a]">{x.note}</span>}
         {x.status === 'pending' && x.due && <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-md bg-[#ffd59a]/12 px-2 py-0.5 text-[11px] font-semibold text-[#ffd59a]"><Ic.Clock width="12" height="12" />{(x.autoAmount ? money(x.autoAmount, cur) + ' ' : '') + 'pays ' + until(x.due)}{seller ? ' unless flagged' : ''}</span>}
         {x.status === 'pending' && !x.due && x.note && x.note.startsWith('Not paid automatically') && <span className="mt-1 text-[12px] text-[#ffd59a]">{x.note}</span>}

@@ -78,7 +78,7 @@ export default function NewProduct({ kind }: { kind?: string } = {}) {
           {KINDS.map(([key, name, ex]) => (
             <button key={key} onClick={() => set({ kind: key, step: 2 })} aria-pressed={P.kind === key} className="group flex min-w-0 flex-col gap-2 text-left">
               <span className={cx('overflow-hidden rounded-2xl border border-cream-200 transition group-hover:border-ink-soft', P.kind === key && 'ring-2 ring-army ring-offset-2 ring-offset-cream-50')}><ListCard data={kindCard(key)} slide={{ type: 'intro' }} label={name} /></span>
-              <span className="min-w-0"><span className="block truncate text-[14px] font-semibold">{name}</span><span className="block truncate text-[12px] text-ink-soft">{ex}</span></span>
+              <span className="min-w-0"><span className="block [overflow-wrap:anywhere] text-[14px] font-semibold">{name}</span><span className="block [overflow-wrap:anywhere] text-[12px] text-ink-soft">{ex}</span></span>
             </button>))}
         </div>)}
       {st === 2 && k && (
@@ -111,7 +111,7 @@ export default function NewProduct({ kind }: { kind?: string } = {}) {
             </div>
           </Card>
           <Card title="Demo video" sub="MP4, MOV or WebM up to 30 MB." action={<span className="text-caption text-ink-faint">Optional</span>}>
-            <label className="flex h-14 cursor-pointer items-center gap-3 rounded-xl border border-cream-300 bg-paper px-4 transition hover:border-army/50"><span className="grid h-8 w-8 place-items-center rounded-full bg-cream-100 text-army">{P.video ? <Ic.Play width="12" height="12" /> : <Ic.Up width="16" height="16" />}</span><span className="flex-1 truncate text-small">{P.video || <span className="text-ink-soft">Show it working</span>}</span><span className="text-small font-semibold">{P.video ? 'Replace' : 'Choose'}</span><input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" onChange={e => file(e, 'video')} /></label>
+            <label className="flex h-14 cursor-pointer items-center gap-3 rounded-xl border border-cream-300 bg-paper px-4 transition hover:border-army/50"><span className="grid h-8 w-8 place-items-center rounded-full bg-cream-100 text-army">{P.video ? <Ic.Play width="12" height="12" /> : <Ic.Up width="16" height="16" />}</span><span className="flex-1 [overflow-wrap:anywhere] text-small">{P.video || <span className="text-ink-soft">Show it working</span>}</span><span className="text-small font-semibold">{P.video ? 'Replace' : 'Choose'}</span><input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" onChange={e => file(e, 'video')} /></label>
           </Card>
         </div>)}
       {st === 4 && <ProductPreview p={preview} company={a.me?.company || (sellerDraft.get() as { company?: string } | null)?.company} video={P.video} />}
@@ -133,7 +133,7 @@ export function ProductPreview({ p, company, video }: { p: PreviewProduct; compa
         <div><Chip>{kindOf(p.kind)[1]}</Chip><h2 className="mt-3 font-display text-[34px] uppercase leading-none">{p.name}</h2>{p.desc && <p className="mt-2 whitespace-pre-line text-body text-ink-soft">{p.desc}</p>}</div>
       </div>
       <div className="flex flex-col gap-4">
-        <Card><div className="flex items-center gap-3"><Avatar name={company || p.name} size={44} /><div className="min-w-0"><div className="font-semibold">{company || 'Your brand'}</div><div className="truncate text-small text-ink-soft">{p.url ? p.url.replace(/^https?:\/\//, '') : 'No link yet'}</div></div></div></Card>
+        <Card><div className="flex items-center gap-3"><Avatar name={company || p.name} size={44} /><div className="min-w-0"><div className="font-semibold">{company || 'Your brand'}</div><div className="[overflow-wrap:anywhere] text-small text-ink-soft">{p.url ? p.url.replace(/^https?:\/\//, '') : 'No link yet'}</div></div></div></Card>
         {facts.length > 0 && <Card title="Quick facts"><Rows rows={facts} /></Card>}
       </div>
     </div>

@@ -37,8 +37,8 @@ export function SocialRow({ s, first, trail }: { s: Social; first?: boolean; tra
     <div className={cx('flex min-h-[64px] items-center gap-3 py-2.5', !first && 'border-t border-cream-200')}>
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-small font-bold text-white" style={{ background: SOC[s.platform] || '#26331F' }}>{platName(s.platform)[0]}</span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 font-semibold"><span className="truncate">{s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="hover:underline">@{s.handle}</a> : '@' + s.handle}</span>{s.is_verified && <Ic.Shield width="15" height="15" className="shrink-0 text-army" aria-label="Verified account" />}</div>
-        <div className="truncate text-small text-ink-soft">{platName(s.platform)} · <b className="font-semibold text-ink">{k(n)}</b> {s.is_verified ? 'verified' : 'claimed'}</div>
+        <div className="flex items-center gap-1.5 font-semibold"><span className="[overflow-wrap:anywhere]">{s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="hover:underline">@{s.handle}</a> : '@' + s.handle}</span>{s.is_verified && <Ic.Shield width="15" height="15" className="shrink-0 text-army" aria-label="Verified account" />}</div>
+        <div className="[overflow-wrap:anywhere] text-small text-ink-soft">{platName(s.platform)} · <b className="font-semibold text-ink">{k(n)}</b> {s.is_verified ? 'verified' : 'claimed'}</div>
       </div>
       {trail}
     </div>
@@ -57,7 +57,7 @@ export function CreatorView({ d, highlight }: { d: Creator; highlight?: string |
         <div className="flex items-center gap-4">
           <Avatar name={name} size={76} />
           <div className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 truncate font-display text-[32px] uppercase leading-none">{name}{m.is_verified && <Ic.Shield width="18" height="18" className="shrink-0 text-army" aria-label="Verified creator" />}</h2>
+            <h2 className="flex items-center gap-2 [overflow-wrap:anywhere] font-display text-[26px] uppercase leading-[1.05]">{name}{m.is_verified && <Ic.Shield width="18" height="18" className="shrink-0 text-army" aria-label="Verified creator" />}</h2>
             <div className="mt-1 text-[14px] text-ink-soft">{[m.city, countryName(m.country)].filter(Boolean).join(', ')}{m.languages?.length ? ' · ' + m.languages.join(', ') : ''}</div>
             <div className="mt-1 flex items-center gap-1.5 text-small">{st.rating ? <><Stars value={st.rating.average} size={14} /><b>{st.rating.average.toFixed(1)}</b><span className="text-ink-soft">({st.rating.count})</span></> : <span className="text-ink-soft">No ratings yet</span>}</div>
           </div>

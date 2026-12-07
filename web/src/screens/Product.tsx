@@ -27,12 +27,12 @@ export default function Product({ id }: { id: string }) {
         </div>
         <aside className="flex flex-col gap-6 lg:sticky lg:top-0 lg:self-start">
           <Card>
-            <div className="flex items-center gap-3"><Avatar name={co} size={48} /><div className="min-w-0"><div className="flex items-center gap-1.5 font-semibold">{co}{p.company?.is_verified && <Verified />}</div><div className="truncate text-small text-ink-soft">{p.url ? p.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : 'No website yet'}</div></div></div>
+            <div className="flex items-center gap-3"><Avatar name={co} size={48} /><div className="min-w-0"><div className="flex items-center gap-1.5 font-semibold">{co}{p.company?.is_verified && <Verified />}</div><div className="[overflow-wrap:anywhere] text-small text-ink-soft">{p.url ? p.url.replace(/^https?:\/\//, '').replace(/\/$/, '') : 'No website yet'}</div></div></div>
             {p.url && <Button tone="secondary" block className="mt-5 hidden lg:flex" onClick={visit}><Ic.Visit width="18" height="18" />Visit website</Button>}
           </Card>
           {factsOf(p).length > 0 && <Card title="Quick facts"><Rows rows={factsOf(p)} /></Card>}
           <Card title="Listings" sub={offers.length ? offers.length + ' on this product' : undefined}>
-            {offers.length ? <div className="-mx-3 flex flex-col">{offers.map(o => <button key={o.id} onClick={() => go('offer/' + o.id)} className="flex min-h-[64px] items-center gap-3 rounded-2xl px-3 text-left transition hover:bg-white/[.03]"><div className="min-w-0 flex-1"><div className="truncate font-semibold">{o.title}</div><div className="mt-0.5 flex items-center gap-2 text-small text-ink-soft">{TYPES[o.type]?.name}<Status s={o.status} /></div></div><span className="font-display text-[24px]">{TYPES[o.type]?.reward(o.terms, o.fin.cur)}</span></button>)}</div>
+            {offers.length ? <div className="-mx-3 flex flex-col">{offers.map(o => <button key={o.id} onClick={() => go('offer/' + o.id)} className="flex min-h-[64px] items-center gap-3 rounded-2xl px-3 text-left transition hover:bg-white/[.03]"><div className="min-w-0 flex-1"><div className="[overflow-wrap:anywhere] font-semibold">{o.title}</div><div className="mt-0.5 flex items-center gap-2 text-small text-ink-soft">{TYPES[o.type]?.name}<Status s={o.status} /></div></div><span className="font-display text-[24px]">{TYPES[o.type]?.reward(o.terms, o.fin.cur)}</span></button>)}</div>
               : <Empty icon={<Ic.Tag />} title="No listings yet" text={own ? 'Create a listing so creators can promote this.' : 'Nothing open right now.'} />}
           </Card>
           {own && <div className="hidden lg:block">{post}</div>}

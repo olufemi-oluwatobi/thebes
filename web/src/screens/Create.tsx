@@ -40,7 +40,7 @@ function Start() {
             {products.map(p => { const n = listings(p.id); return (
               <button key={p.id} onClick={() => go('plus/' + p.id)} className="w-[104px] flex-none text-left">
                 <span className="block overflow-hidden rounded-xl"><ListCard data={productCard(p, a.me?.company)} slide={{ type: 'intro' }} label={p.name} /></span>
-                <span className="mt-1.5 block truncate text-[12px] font-semibold">{p.name}</span>
+                <span className="mt-1.5 block [overflow-wrap:anywhere] text-[12px] font-semibold">{p.name}</span>
                 <span className="block text-[11px] text-ink-soft">{n ? n + ' listing' + (n > 1 ? 's' : '') : 'No listings yet'}</span>
               </button>); })}
           </div>
@@ -52,8 +52,8 @@ function Start() {
           <button key={k} onClick={() => start(k)} className="group flex min-w-0 flex-col gap-2 text-left">
             <span className="overflow-hidden rounded-2xl border border-cream-200 transition group-hover:border-ink-soft"><ListCard data={kindCard(k)} slide={{ type: 'intro' }} label={name} /></span>
             <span className="min-w-0">
-              <span className="block truncate text-[14px] font-semibold">{name}</span>
-              <span className="block truncate text-[12px] text-ink-soft">{examples}</span>
+              <span className="block [overflow-wrap:anywhere] text-[14px] font-semibold">{name}</span>
+              <span className="block [overflow-wrap:anywhere] text-[12px] text-ink-soft">{examples}</span>
             </span>
           </button>
         ))}

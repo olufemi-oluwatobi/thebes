@@ -41,18 +41,18 @@ export default function Wallet() {
         </Card>}
 
         {!!w?.holds?.length && <Card title="Held in jobs" sub="Paid to the creator when the job is done, or returned if it's cancelled.">
-          <ul className="-my-2">{w.holds.map((h, i) => <li key={h.id}><button onClick={() => go('chats/' + h.relationship_id)} className={cx('flex w-full items-center gap-3 py-3 text-left', i && 'border-t border-cream-200')}><div className="min-w-0 flex-1"><div className="truncate font-semibold">{h.offer_title}</div><div className="truncate text-caption text-ink-soft">{h.other} · since {day(h.created_at)}</div></div><b className="tnum">{money(h.amount_cents, h.currency)}</b><Ic.Chev width="16" height="16" className="text-ink-faint" /></button></li>)}</ul>
+          <ul className="-my-2">{w.holds.map((h, i) => <li key={h.id}><button onClick={() => go('chats/' + h.relationship_id)} className={cx('flex w-full items-center gap-3 py-3 text-left', i && 'border-t border-cream-200')}><div className="min-w-0 flex-1"><div className="[overflow-wrap:anywhere] font-semibold">{h.offer_title}</div><div className="[overflow-wrap:anywhere] text-caption text-ink-soft">{h.other} · since {day(h.created_at)}</div></div><b className="tnum">{money(h.amount_cents, h.currency)}</b><Ic.Chev width="16" height="16" className="text-ink-faint" /></button></li>)}</ul>
         </Card>}
 
         {!!w?.incoming_holds?.length && <Card title="On its way to you" sub="Held for your jobs. It lands in your wallet when the job is marked done.">
-          <ul className="-my-2">{w.incoming_holds.map((h, i) => <li key={h.id}><button onClick={() => go('chats/' + h.relationship_id)} className={cx('flex w-full items-center gap-3 py-3 text-left', i && 'border-t border-cream-200')}><div className="min-w-0 flex-1"><div className="truncate font-semibold">{h.offer_title}</div><div className="truncate text-caption text-ink-soft">{h.other}</div></div><b className="tnum text-army">{money(h.amount_cents, h.currency)}</b></button></li>)}</ul>
+          <ul className="-my-2">{w.incoming_holds.map((h, i) => <li key={h.id}><button onClick={() => go('chats/' + h.relationship_id)} className={cx('flex w-full items-center gap-3 py-3 text-left', i && 'border-t border-cream-200')}><div className="min-w-0 flex-1"><div className="[overflow-wrap:anywhere] font-semibold">{h.offer_title}</div><div className="[overflow-wrap:anywhere] text-caption text-ink-soft">{h.other}</div></div><b className="tnum text-army">{money(h.amount_cents, h.currency)}</b></button></li>)}</ul>
         </Card>}
 
         <Card title="Activity" pad={false} className="overflow-hidden">
           {!w ? <Spinner className="!h-24" />
             : w.entries.length ? <ul>{w.entries.map((e, i) => <li key={e.id} className={cx('flex items-center gap-3 px-5 py-3', i && 'border-t border-cream-200')}>
                 <span className={cx('grid h-9 w-9 shrink-0 place-items-center rounded-full', e.amount_cents > 0 ? 'bg-sage text-army' : 'bg-cream-100 text-ink-soft')}>{e.amount_cents > 0 ? <Ic.Plus width="16" height="16" /> : <Ic.Minus width="16" height="16" />}</span>
-                <div className="min-w-0 flex-1"><div className="truncate text-small font-semibold">{KIND[e.kind] || e.kind}</div><div className="truncate text-caption text-ink-soft">{e.note && e.note !== KIND[e.kind] ? e.note + ' · ' : ''}{day(e.created_at)}</div></div>
+                <div className="min-w-0 flex-1"><div className="[overflow-wrap:anywhere] text-small font-semibold">{KIND[e.kind] || e.kind}</div><div className="[overflow-wrap:anywhere] text-caption text-ink-soft">{e.note && e.note !== KIND[e.kind] ? e.note + ' · ' : ''}{day(e.created_at)}</div></div>
                 <b className={cx('tnum text-small', e.amount_cents > 0 && 'text-army')}>{(e.amount_cents > 0 ? '+' : '−') + money(Math.abs(e.amount_cents), e.currency)}</b></li>)}</ul>
             : <div className="p-5"><Empty icon={<Ic.Wallet />} title="Nothing yet" text="Top up to take on creators. Money you earn lands here too." /></div>}
         </Card>
