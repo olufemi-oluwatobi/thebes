@@ -10,17 +10,19 @@ import { CardPlayer } from '../ui/ListCard';
 import { offerCard } from '../lib/cards';
 
 const HOW: Record<string, [string, string][]> = {
+  post: [['Apply', 'Say which account you will post on.'], ['Post it', 'Recommend it in your own words and send the link.'], ['Get paid', 'Paid 24 hours after you send it, unless the seller flags it.']],
   commission: [['Apply', 'Send a short note. The seller reviews it.'], ['Share your link', 'Promote it to your audience in your own words.'], ['Earn per sale', 'Each verified sale pays your commission.']],
   attention: [['Apply', 'Send a short note. The seller reviews it.'], ['Post it', 'Share it and report the proof link or video.'], ['Get paid per result', 'Each verified click or view earns the rate.']],
   traffic: [['Apply', 'Show the seller where you can share it.'], ['Share your link', 'Every unique, real click is counted.'], ['Get paid', 'Paid per click from the budget.']],
   sales: [['Apply', 'Tell the seller who would buy it.'], ['Share your link', 'Orders through your link are tracked.'], ['Get paid', 'Your cut lands once the order clears.']],
   newsletter: [['Apply', 'Show the seller where your readers are.'], ['Share the sign-up', 'Each confirmed subscriber counts.'], ['Get paid', 'Paid per subscriber.']],
-  story: [['Apply', 'Show the seller your account.'], ['Post the story', 'Keep it up for 24 hours, then send proof.'], ['Get paid', 'Paid per story once it is approved.']],
-  review: [['Apply', 'Show the seller your channel.'], ['Post your review', 'Film it, post it, send the link.'], ['Get paid', 'Paid per video once it is approved.']],
+  story: [['Apply', 'Show the seller your account.'], ['Post the story', 'Keep it up for 24 hours, then send proof.'], ['Get paid', 'Paid 24 hours after you send proof, unless the seller flags it.']],
+  review: [['Apply', 'Show the seller your channel.'], ['Post your review', 'Film it, post it, send the link.'], ['Get paid', 'Paid 24 hours after you send it, unless the seller flags it.']],
   introduction: [['Apply', 'Tell the seller who you can introduce.'], ['Make the intro', 'Connect them with a real buyer.'], ['Share the contract', 'When it signs, you earn your share.']],
 };
-export const fieldLabel = (k: string) => ({ daily_cap: 'Daily limit', amount_cents: 'Per sale', fee_cents: 'Per post', percent: 'Commission', cookie_days: 'Attribution window', rate_cents: 'Rate', per: 'Paid per', share_percent: 'Your share', min_contract_cents: 'Minimum contract' } as Record<string, string>)[k] || k.replace(/_/g, ' ');
-export const fmtTerm = (k: string, v: string | number, cur = 'USD') => { switch (k) {
+export const fieldLabel = (k: string) => ({ daily_cap: 'Daily limit', tiers: 'Bigger audiences', amount_cents: 'Per sale', fee_cents: 'Per post', percent: 'Commission', cookie_days: 'Attribution window', rate_cents: 'Rate', per: 'Paid per', share_percent: 'Your share', min_contract_cents: 'Minimum contract' } as Record<string, string>)[k] || k.replace(/_/g, ' ');
+export const fmtTerm = (k: string, v: Terms[string], cur = 'USD'): string => Array.isArray(v) ? v.map(([f, c]) => (f >= 1000 ? Math.round(f / 1000) + 'k' : f) + '+ followers: ' + money(c, cur)).join(' · ') : fmtOne(k, v, cur);
+const fmtOne = (k: string, v: string | number, cur = 'USD') => { switch (k) {
   case 'percent': case 'share_percent': return v + '%';
   case 'cookie_days': return v + ' days';
   case 'rate_cents': case 'min_contract_cents': case 'amount_cents': case 'fee_cents': return money(Number(v), cur);
@@ -29,11 +31,14 @@ export const fmtTerm = (k: string, v: string | number, cur = 'USD') => { switch 
   default: return String(v); } };
 export const Bar = ({ pct }: { pct: number }) => <div className="h-1.5 overflow-hidden rounded-full bg-cream-200"><i className="block h-full rounded-full bg-army" style={{ width: Math.max(0, Math.min(100, pct || 0)) + '%' }} /></div>;
 // one plain sentence about what a creator earns
-export const earnLine = (type: string, t: Terms, cur: string) => { const n = (v: string | number | undefined) => Number(v || 0); return type === 'traffic' ? 'Earn ' + money(n(t.rate_cents), cur) + ' for every real click you bring.'
+export const earnLine = (type: string, t: Terms, cur: string) => { const n = (v: unknown) => Number(v || 0) || 0;
+  const more = Array.isArray(t.tiers) && t.tiers.length ? ' More for bigger audiences: ' + fmtTerm('tiers', t.tiers, cur) + '.' : '';
+  return type === 'traffic' ? 'Earn ' + money(n(t.rate_cents), cur) + ' for every real click you bring.'
   : type === 'sales' ? 'Earn ' + (t.percent ? t.percent + '% of' : money(n(t.amount_cents), cur) + ' for') + ' every sale you bring.'
   : type === 'newsletter' ? 'Earn ' + money(n(t.rate_cents), cur) + ' for every confirmed subscriber.'
-  : type === 'story' ? 'Earn ' + money(n(t.fee_cents), cur) + ' for each story that stays up 24 hours.'
-  : type === 'review' ? 'Earn ' + money(n(t.fee_cents), cur) + ' for each review video you post.'
+  : type === 'story' ? 'Earn ' + money(n(t.fee_cents), cur) + ' for each story that stays up 24 hours.' + more
+  : type === 'post' ? 'Earn ' + money(n(t.fee_cents), cur) + ' for each post that stays up.' + more
+  : type === 'review' ? 'Earn ' + money(n(t.fee_cents), cur) + ' for each review video you post.' + more
   : type === 'attention' ? 'Earn ' + money(n(t.rate_cents), cur) + ' for every ' + (t.per || 'click') + ' you bring.'
   : type === 'commission' ? 'Earn ' + t.percent + '% of every sale you bring' + (t.cookie_days ? ', counted for ' + t.cookie_days + ' days after a click.' : '.')
   : 'Earn ' + t.share_percent + '% of any contract you help sign' + (t.min_contract_cents ? ' (from ' + money(n(t.min_contract_cents), cur) + ').' : '.'); };

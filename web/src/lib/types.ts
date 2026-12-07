@@ -4,7 +4,7 @@ export type Cents = number;
 export type Category = 'physical' | 'digital' | 'software' | 'service' | 'content' | 'other';
 export type Role = 'seller' | 'marketer';
 export type Details = { currency?: string; [k: string]: string | number | undefined };
-export type Terms = Record<string, number | string>;
+export type Terms = Record<string, number | string | [number, number][]>;
 type Flags = { is_verified?: boolean; is_deleted?: boolean; is_blocked?: boolean };
 
 /* ---------- raw API shapes (only the fields the app reads) ---------- */
@@ -32,7 +32,7 @@ export interface ApiRelationship {
   offer?: { title: string }; product?: { id: string; name: string }; type?: { slug: string }; seller?: { company?: string; user?: ApiPublicUser }; marketer_id?: string;
   marketer?: { id?: string; user?: ApiPublicUser; is_verified?: boolean }; counts?: { unread?: number; deliveries?: number }; earned_cents?: Cents | null; currency?: string | null; payout_cap_cents?: Cents | null;
 }
-export interface ApiDelivery { id: string; type?: { slug: string; name?: string }; media_kind?: string | null; social?: { id: string; platform: string; handle: string } | null; proof_url?: string | null; note?: string | null; status: string; media?: string | null; amount_cents?: Cents | null; created_at: number; verification_note?: string | null }
+export interface ApiDelivery { check_due_at?: number | null; auto_amount_cents?: number | null; is_tracked?: boolean; id: string; type?: { slug: string; name?: string }; media_kind?: string | null; social?: { id: string; platform: string; handle: string } | null; proof_url?: string | null; note?: string | null; status: string; media?: string | null; amount_cents?: Cents | null; created_at: number; verification_note?: string | null }
 export interface Message { id: string; body: string; sender_id: string; created_at: number; read_at?: number | null; is_deleted?: boolean }
 export interface WalletHold { id: string; relationship_id: string; offer_title: string; other: string; amount_cents: Cents; currency: string; created_at: number }
 export interface Wallet {
@@ -64,7 +64,7 @@ export interface Deal {
   sellerName: string; marketerName: string; marketerId: string | null; marketerVerified: boolean; unread: number; deliveries: number; lastAt?: number | null;
   earned: Cents | null; currency: string | null; cap: Cents | null;
 }
-export interface Delivery { id: string; kind: string; slug?: string; mediaKind: 'image' | 'video' | null; social: { platform: string; handle: string } | null; proof: string; url?: string | null; media?: string | null; video: string | null; status: string; amount?: Cents | null; at: number; note?: string | null }
+export interface Delivery { due: number | null; autoAmount: number | null; tracked: boolean; id: string; kind: string; slug?: string; mediaKind: 'image' | 'video' | null; social: { platform: string; handle: string } | null; proof: string; url?: string | null; media?: string | null; video: string | null; status: string; amount?: Cents | null; at: number; note?: string | null }
 export interface Me {
   id: string; name: string; email: string; handle: string; verified: boolean; company: string | null; co: Company | null; sellerBio: string;
   country: string | null; city: string | null; followers: number; socials: Social[]; marketer: ApiMarketer | null;
@@ -91,3 +91,14 @@ export interface CreatorStats {
 }
 /** a creator's public profile (/api/squad/marketers/:id) */
 export interface Creator { marketer: ApiMarketer; user: ApiPublicUser | null; socials: Social[]; stats: CreatorStats; reviews: { stars: number; note?: string | null; who: string; created_at: number }[]; member_since: number; verified_deliveries?: number }
+
+/** a deal's tracking (/api/squad/relationships/:id/tracking) */
+export interface Tracking {
+  pay: 'fixed' | 'performance' | 'checked'; type: string; terms: Terms; side: 'seller' | 'marketer' | 'admin';
+  link: { code: string; url: string; destination: string | null; default_destination: string | null; is_blocked: boolean };
+  clicks: { total: number; real: number; bots: number; today: number; paid: number };
+  sales: { n: number; orders: number; cents: number; refunded: number; waiting: number; flagged: number;
+    recent: { id: string; source: 'gumroad' | 'amazon'; orders: number; amount_cents: number; currency: string; is_refunded: number; is_flagged: number; flag_reason: string | null; settled_delivery_id: string | null; created_at: number }[] };
+  due: { n: number; next: number | null };
+}
+export interface TrackSource { id: string; kind: 'gumroad' | 'amazon'; last_event_at?: number | null; ping_url: string | null }

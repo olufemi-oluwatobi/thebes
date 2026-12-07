@@ -14,7 +14,10 @@ type Act = (path: string, body?: object, msg?: string) => Promise<unknown>;
 type Tone = 'neutral' | 'good' | 'warn' | 'bad' | 'dark';
 
 /* #admin: the Gorilla Squad console. Overview, the queues only the team works, and every table with its actions. */
-const SECTIONS: [string, string][] = [['overview', 'Overview'], ['queues', 'Queues'], ['users', 'Users'], ['offers', 'Offers'], ['socials', 'Socials'], ['deals', 'Deals'], ['transactions', 'Transactions']];
+const SECTIONS: [string, string][] = [['overview', 'Overview'], ['queues', 'Queues'], ['tracking', 'Tracking'], ['checks', 'Proof checks'], ['links', 'Links'], ['clicks', 'Clicks'], ['sales', 'Sales'], ['stores', 'Stores'],
+  ['users', 'Users'], ['offers', 'Offers'], ['socials', 'Socials'], ['deals', 'Deals'], ['transactions', 'Transactions']];
+const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : day(t); };
+const until = (t: number) => { const m = Math.round((t - Date.now()) / 60000); return m <= 0 ? 'due now' : m < 60 ? 'in ' + m + 'm' : 'in ' + Math.round(m / 60) + 'h'; };
 const KIND: Record<string, string> = { topup: 'Top-up', hold: 'Job hold', fee: 'Fee', refund: 'Refund', earning: 'Job done', payout: 'Withdrawal', payout_return: 'Withdrawal returned', adjust: 'Adjustment' };
 const Spin = () => <Spinner className="!h-24" />;
 const Tag = ({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) => <span className={cx('inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-caption font-semibold', { neutral: 'bg-cream-100 text-ink-soft', good: 'bg-sage text-army', warn: 'bg-[#ffd59a]/10 text-[#ffd59a]', bad: 'bg-[#ff8a8a]/10 text-[#ff8a8a]', dark: 'bg-army text-onarmy' }[tone])}>{children}</span>;
@@ -34,6 +37,38 @@ export default function Admin() {
         <Tabs value={sec} onChange={setSec} items={SECTIONS} />
         {sec === 'overview' && <Overview go={setSec} />}
         {sec === 'queues' && <Queues act={act} />}
+        {sec === 'tracking' && <Tracking go={setSec} act={act} />}
+        {sec === 'checks' && <Table name="checks" filters={[['timed', 'Timed (24h)'], ['', 'All'], ['waiting', 'Waiting for the seller'], ['auto', 'Paid automatically'], ['tracked', 'Tracked'], ['rejected', 'Rejected']]}
+          head={['Proof', 'Creator', 'Money', '']} row={(r, reload) => [<><b className="block truncate">{r.kind}{r.platform ? ' · ' + platName(r.platform) + ' @' + r.handle : ''}</b><span className="block truncate text-caption text-ink-soft">{r.offer} · {ago(r.created_at)}</span>
+              {r.proof_url && <a href={r.proof_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="block truncate text-caption text-army underline">{r.proof_url}</a>}
+              {r.media_id && <a href={'/api/squad/media/' + r.media_id + '/file'} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="block text-caption text-army underline">Open the file</a>}</>,
+            <span className="block truncate text-small">{r.creator}</span>,
+            <span className="flex flex-col gap-1">{r.status === 'verified' ? <b className="tnum text-army">{money(r.amount_cents || 0, r.currency)}</b> : r.auto_amount_cents ? <span className="tnum text-small">{money(r.auto_amount_cents, r.currency)} {r.check_due_at ? until(r.check_due_at) : ''}</span> : null}
+              <span><Tag tone={r.status === 'verified' ? 'good' : r.status === 'rejected' ? 'bad' : 'warn'}>{r.status === 'submitted' ? (r.check_due_at ? 'Timed' : 'Waiting') : r.status}</Tag></span></span>,
+            <span className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>{r.status === 'submitted' && !r.is_tracked && <>
+              <Button size="sm" tone="secondary" onClick={async () => { const note = prompt('Why is it rejected? The creator sees this.'); if (note && await act(`/admin/squad/deliveries/${r.id}`, { action: 'reject', note }, 'Rejected')) reload(); }}>Reject</Button>
+              <Button size="sm" onClick={async () => (await act(`/squad/deliveries/${r.id}/verify`, r.auto_amount_cents ? { amount_cents: r.auto_amount_cents } : {}, 'Approved')) && reload()}>Approve</Button></>}</span>]}
+          onOpen={(r) => go('chats/' + r.relationship_id)} />}
+        {sec === 'links' && <Table name="links" filters={[['', 'All'], ['busy', 'With clicks'], ['blocked', 'Blocked']]}
+          head={['Link', 'Who', 'Clicks', '']} row={(r, reload) => [<><b className="block truncate font-mono">/s/{r.code}</b><span className="block truncate text-caption text-ink-soft">{r.offer}</span>{r.destination && <span className="block truncate text-caption text-ink-faint">→ {r.destination}</span>}</>,
+            <span className="block truncate text-small">{r.seller} → {r.creator}</span>,
+            <span className="flex flex-wrap gap-1"><Tag tone="good">{r.real_clicks} counted</Tag><Tag>{r.clicks} visits</Tag>{r.bots ? <Tag tone="warn">{r.bots} robots</Tag> : null}{r.sales ? <Tag tone="good">{r.sales} sales</Tag> : null}</span>,
+            <span className="flex justify-end" onClick={(e) => e.stopPropagation()}><Button size="sm" tone={r.is_blocked ? 'secondary' : 'danger'} onClick={async () => (await act(`/admin/squad/links/${r.id}`, { action: r.is_blocked ? 'unblock' : 'block' }, r.is_blocked ? 'Link working again' : 'Link stopped counting')) && reload()}>{r.is_blocked ? 'Unblock' : 'Block'}</Button></span>]}
+          onOpen={(r) => go('chats/' + r.relationship_id)} />}
+        {sec === 'clicks' && <Table name="clicks" filters={[['', 'All'], ['counted', 'Counted'], ['repeat', 'Repeat visits'], ['bots', 'Robots'], ['paid', 'Paid']]}
+          head={['Visit', 'Link', 'Counted', '']} row={(r, reload) => [<><b className="block">{ago(r.created_at)}</b><span className="block truncate text-caption text-ink-soft">{[r.country, r.referer_host, 'visitor ' + r.visitor].filter(Boolean).join(' · ')}</span></>,
+            <><span className="block truncate font-mono text-small">/s/{r.code}</span><span className="block truncate text-caption text-ink-soft">{r.creator}</span></>,
+            <span className="flex flex-wrap gap-1">{r.is_bot ? <Tag tone="warn">Robot</Tag> : r.is_unique ? <Tag tone="good">Counted</Tag> : <Tag>Repeat</Tag>}{r.settled_delivery_id ? <Tag tone="dark">Paid</Tag> : null}</span>,
+            <span className="flex justify-end" onClick={(e) => e.stopPropagation()}>{!r.settled_delivery_id && <Button size="sm" tone="secondary" onClick={async () => (await act(`/admin/squad/clicks/${r.id}`, { action: r.is_bot ? 'human' : 'bot' }, r.is_bot ? 'Marked as a person' : 'Marked as a robot')) && reload()}>{r.is_bot ? 'A person' : 'A robot'}</Button>}</span>]} />}
+        {sec === 'sales' && <Table name="sales" filters={[['', 'All'], ['waiting', 'Waiting'], ['paid', 'Paid'], ['flagged', 'Flagged'], ['refunded', 'Refunded'], ['unmatched', 'No creator'], ['gumroad', 'Gumroad'], ['amazon', 'Amazon']]}
+          head={['Sale', 'Creator', 'Amount', '']} row={(r, reload) => [<><b className="block truncate">{r.product_name || r.offer || 'Sale'}</b><span className="block truncate text-caption text-ink-soft">{r.source === 'gumroad' ? 'Gumroad (seen)' : 'Amazon (reported)'} · {ago(r.created_at)}</span>{r.flag_reason && <span className="block text-caption text-[#ff8a8a]">{r.flag_reason}</span>}</>,
+            <span className="block truncate text-small">{r.creator || <i className="text-ink-faint">no creator code</i>}</span>,
+            <span className="flex flex-col gap-1"><b className="tnum">{money(r.amount_cents, r.currency)}</b><span className="flex flex-wrap gap-1">{r.orders > 1 && <Tag>{r.orders} orders</Tag>}{r.is_refunded ? <Tag tone="bad">Refunded</Tag> : r.settled_delivery_id ? <Tag tone="good">Paid</Tag> : r.is_flagged ? <Tag tone="bad">Flagged</Tag> : !r.code ? <Tag>No creator</Tag> : <Tag tone="warn">Clearing</Tag>}</span></span>,
+            <span className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>{r.code && !r.settled_delivery_id && !r.is_refunded && (r.is_flagged
+              ? <Button size="sm" tone="secondary" onClick={async () => (await act(`/admin/squad/sales/${r.id}`, { action: 'unflag' }, 'Cleared')) && reload()}>Clear flag</Button>
+              : <Button size="sm" tone="danger" onClick={async () => { const note = prompt('Why is this sale held back?'); if (note && await act(`/admin/squad/sales/${r.id}`, { action: 'flag', note }, 'Flagged')) reload(); }}>Flag</Button>)}</span>]} />}
+        {sec === 'stores' && <Table name="sources" filters={[['', 'All'], ['gumroad', 'Gumroad'], ['amazon', 'Amazon']]}
+          head={['Store', 'Seller', 'Sales', 'Last heard']} row={(r) => [<b>{r.kind === 'gumroad' ? 'Gumroad' : 'Amazon'}</b>, <span className="block truncate text-small">{r.seller}</span>, <span className="tnum">{r.sales}</span>, r.last_event_at ? ago(r.last_event_at) : 'never']} />}
         {sec === 'users' && <Table name="users" filters={[['', 'All'], ['sellers', 'Sellers'], ['creators', 'Creators'], ['admin', 'Admins'], ['blocked', 'Blocked'], ['deleted', 'Deleted']]}
           head={['Person', 'Role', 'Wallet', 'Joined']} row={(r) => [<><b className="block truncate">{r.display_name || r.email}</b>{r.display_name && <span className="block truncate text-caption text-ink-soft">{r.email}</span>}</>,
             <span className="flex flex-wrap gap-1">{r.role === 'admin' && <Tag tone="dark">Admin</Tag>}{r.seller_id && <Tag>Seller</Tag>}{r.marketer_id && <Tag>Creator</Tag>}{r.is_blocked ? <Tag tone="bad">Blocked</Tag> : null}{r.is_deleted ? <Tag tone="bad">Deleted</Tag> : null}</span>,
@@ -170,5 +205,34 @@ function UserSheet({ id, onClose, act }: { id: string | null; onClose: () => voi
         </div>
       )}
     </Sheet>
+  );
+}
+
+/* the tracking picture: what the system counted, what is due, and creators whose numbers look wrong */
+function Tracking({ go: to, act }: { go: (s: string) => void; act: Act }) {
+  const [d, setD] = useState<AdminRow | null>(null), [n, setN] = useState(0);
+  useEffect(() => { api('/admin/squad/tracking').then(setD).catch(() => {}); }, [n]);
+  if (!d) return <Spin />;
+  const tiles: [string, ReactNode, ReactNode, string][] = [
+    ['Clicks counted today', d.clicks.real, `${d.clicks.n} visits · ${d.clicks.bots} robots`, 'clicks'], ['Clicks this week', d.week.real, `${d.week.n} visits`, 'clicks'],
+    ['Links', d.links.n, null, 'links'], ['Sales recorded', d.sales.orders, `${d.sales.waiting} waiting · ${d.sales.refunded} refunded`, 'sales'],
+    ['Proof on a 24h timer', d.checks.due, d.checks.overdue ? d.checks.overdue + ' due now' : 'none due', 'checks'], ['Flagged sales', d.flagged, null, 'sales'], ['Stores connected', d.sources, null, 'stores'],
+  ];
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{tiles.map(([l, v, sub, k]) => (
+        <button key={l} onClick={() => to(k)} className="rounded-[20px] border border-cream-200 bg-paper p-4 text-left transition hover:border-cream-300">
+          <div className="text-caption text-ink-soft">{l}</div><div className="tnum mt-1 font-display text-[30px] leading-none">{v}</div>{sub && <div className="mt-1 text-caption text-ink-faint">{sub}</div>}</button>))}</div>
+      <Card title="Pay what is due" sub="Runs on its own every few minutes. Proof whose 24 hours passed with no flag is paid its fixed fee; counted clicks and sales past the refund window are paid per unit." action={<Button size="sm" onClick={async () => { const r = await act('/admin/squad/tracking/sweep', {}) as { done?: Record<string, number> } | null; if (r?.done) { setN(n + 1); } }}>Run now</Button>}>
+        <p className="text-small text-ink-soft">Fixed: stories, posts and reviews. Tracked: clicks on a creator's link, Gumroad sales seen by the store's ping, Amazon orders reported from the seller's Attribution report.</p>
+      </Card>
+      <Card title="Numbers that look wrong" sub="Creators this week with mostly robots, or many visits from the same people.">
+        {d.odd.length ? <ul className="flex flex-col">{d.odd.map((x: AdminRow, i: number) => (
+          <li key={x.id} className={cx('flex items-center justify-between gap-3 py-3', i > 0 && 'border-t border-cream-200')}>
+            <span className="min-w-0"><b className="block truncate">{x.creator}</b><span className="block truncate text-caption text-ink-soft">{x.offer} · /s/{x.code}</span></span>
+            <span className="flex gap-1"><Tag>{x.total} visits</Tag><Tag tone="good">{x.real} counted</Tag><Tag tone="warn">{x.bots} robots</Tag></span></li>))}</ul>
+          : <p className="text-small text-ink-soft">Nothing odd this week.</p>}
+      </Card>
+    </div>
   );
 }

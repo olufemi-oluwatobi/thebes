@@ -4,7 +4,7 @@ export const CATS: Record<Category, string> = { software: 'Software', digital: '
 export const CAT_BG: Record<Category, [string, string]> = { software: ['#3b5a3f', '#1B2517'], digital: ['#6b5a2e', '#261f0e'], physical: ['#6a3b2a', '#26150f'], service: ['#2d4b55', '#14232a'], content: ['#4a3b5c', '#1d1626'], other: ['#4b4a3a', '#1e1d15'] };
 
 type N = number;
-const n = (v: number | string | undefined): N => Number(v || 0);
+const n = (v: unknown): N => Number(v || 0) || 0;
 export const SYM: Record<string, string> = { USD: '$', EUR: '€', GBP: '£', NGN: '₦', GHS: 'GH₵', KES: 'KSh ', ZAR: 'R' };
 export const money = (c: number, cur = 'USD') => (SYM[cur] || '$') + (c / 100).toLocaleString(undefined, { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
 
@@ -16,6 +16,7 @@ export const TYPES: Record<string, OfferType> = {
   sales: { name: 'Sales', reward: (t, cur = 'USD') => t.percent ? t.percent + '%' : money(n(t.amount_cents), cur), sub: t => t.percent ? 'of every sale' : 'per sale', unit: 'sale' },
   newsletter: { name: 'Newsletter', reward: (t, cur = 'USD') => money(n(t.rate_cents), cur), sub: () => 'per subscriber', unit: 'subscriber' },
   story: { name: 'Story', reward: (t, cur = 'USD') => money(n(t.fee_cents), cur), sub: () => 'per story', unit: 'story' },
+  post: { name: 'Post', reward: (t, cur = 'USD') => money(n(t.fee_cents), cur), sub: () => 'per post', unit: 'post' },
   review: { name: 'Review', reward: (t, cur = 'USD') => money(n(t.fee_cents), cur), sub: () => 'per review video', unit: 'video' },
   introduction: { name: 'Introduction', blurb: 'Introduce a buyer, share the contract', fields: [['share_percent', 'Your share %', 10], ['min_contract_cents', 'Min contract (cents)', 2000000]], reward: t => t.share_percent + '%', sub: (t, cur = 'USD') => 'of the contract' + (t.min_contract_cents ? ' · min ' + money(n(t.min_contract_cents), cur) : ''), unit: 'deal' },
 };
@@ -26,7 +27,7 @@ export const COUNTRIES: [string, string][] = [['NG', 'Nigeria'], ['GH', 'Ghana']
 export const PLATFORMS: [string, string][] = [['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['x', 'X'], ['linkedin', 'LinkedIn'], ['facebook', 'Facebook'], ['newsletter', 'Newsletter'], ['whatsapp', 'WhatsApp'], ['website', 'Website']];
 export const platName = (k: string) => PLATFORMS.find(p => p[0] === k)?.[1] || k;
 type T = number | string | null | undefined;
-export const ago = (t: T) => { if (!t) return ''; const d = new Date(t), now = new Date(); if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); const days = Math.round((+now - +d) / 864e5); if (days < 7) return d.toLocaleDateString([], { weekday: 'short' }); return d.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
+export const ago = (t: T) => { if (!t) return ''; const d = new Date(Math.min(+new Date(t), Date.now())), now = new Date(); if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); const days = Math.round((+now - +d) / 864e5); if (days < 7) return d.toLocaleDateString([], { weekday: 'short' }); return d.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
 export const day = (t: T) => t ? new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' }) : '';
 export const clock = (t: T) => t ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
 
@@ -57,11 +58,14 @@ export const GOALS: Goal[] = [
   ['sales', 'Get sales', 'Bring in orders. You pay a cut of each one.', 'A paid order'],
   ['newsletter', 'Grow my newsletter', 'Bring in readers. You pay per subscriber.', 'A confirmed subscriber'],
   ['story', 'Post in your story', 'Feature it in a story. You pay per story.', 'A story that stays up 24 hours'],
+  ['post', 'Recommend it', 'Recommend it in a post. You pay per post.', 'A post that stays up'],
   ['review', 'Review video', 'Film an honest review. You pay per video.', 'A published review video'],
   // older listings
   ['attention', 'Get me attention', 'Creators post about it and send people your way.', 'A click, view or post'],
   ['commission', 'Sell it for me', 'Creators sell it with their own link.', 'A sale'],
   ['introduction', 'Introduce me to buyers', 'Creators connect you with a company that needs it.', 'A signed contract'],
 ];
-export const NEW_GOALS = GOALS.slice(0, 5);
+export const NEW_GOALS = GOALS.slice(0, 6);
+/** how a goal is paid: fixed fee after a 24-hour check, or per unit the system counts */
+export const PAY: Record<string, 'fixed' | 'performance'> = { story: 'fixed', post: 'fixed', review: 'fixed', traffic: 'performance', sales: 'performance' };
 export type { Details };

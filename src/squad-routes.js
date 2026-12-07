@@ -1,3 +1,4 @@
+import { trackSweep, feeFor, FIXED, CHECK_AFTER } from './tracking.js';
 // Gorilla Squad API: the offer model.
 //   users · companies · sellers · marketers · socials · products · offer_types · delivery_types
 //   offers → interests (accepted or denied by the seller) → relationships → deliveries (verified) and messages
@@ -116,7 +117,7 @@ export function squadRoutes(app, h) {
   });
   const interestOut = (r) => r && ({ id: r.id, offer_id: r.offer_id, marketer_id: r.marketer_id, social_id: r.social_id, message: r.message, status: r.status, decided_at: r.decided_at, decision_note: r.decision_note, created_at: r.created_at });
   const relOut = (r) => r && ({ id: r.id, offer_id: r.offer_id, marketer_id: r.marketer_id, interest_id: r.interest_id, status: r.status, terms_snapshot: json(r.terms_snapshot, {}), ended_reason: r.ended_reason, created_at: r.created_at, updated_at: r.updated_at, ended_at: r.ended_at });
-  const deliveryOut = (r) => r && ({ id: r.id, relationship_id: r.relationship_id, delivery_type_id: r.delivery_type_id, social_id: r.social_id, proof_url: r.proof_url, note: r.note, status: r.status, is_verified: !!r.is_verified, verified_at: r.verified_at, verification_note: r.verification_note, media_id: r.media_id || null, media: r.media_id ? mediaUrl(r.media_id) : null, amount_cents: r.amount_cents ?? null, created_at: r.created_at });
+  const deliveryOut = (r) => r && ({ id: r.id, relationship_id: r.relationship_id, delivery_type_id: r.delivery_type_id, social_id: r.social_id, proof_url: r.proof_url, note: r.note, status: r.status, is_verified: !!r.is_verified, verified_at: r.verified_at, verification_note: r.verification_note, media_id: r.media_id || null, media: r.media_id ? mediaUrl(r.media_id) : null, amount_cents: r.amount_cents ?? null, check_due_at: r.check_due_at ?? null, auto_amount_cents: r.auto_amount_cents ?? null, is_tracked: !!r.is_tracked, created_at: r.created_at });
   const messageOut = (r) => r && ({ id: r.id, relationship_id: r.relationship_id, sender_id: r.sender_id, body: r.is_deleted ? null : r.body, is_deleted: !!r.is_deleted, created_at: r.created_at, read_at: r.read_at });
 
   // ---------- loaders ----------
@@ -160,6 +161,12 @@ export function squadRoutes(app, h) {
         if (s.min != null && n < s.min) no(400, `${label} must be at least ${s.min}`, 'invalid_terms');
         if (s.max != null && n > s.max) no(400, `${label} must be at most ${s.max}`, 'invalid_terms');
         out[k] = n;
+      } else if (s.type === 'tiers') {
+        // a fee that steps up with the creator's audience: [[followers, fee_cents], ...], up to 5 steps
+        if (!Array.isArray(v) || v.length > 5) no(400, `${label} is a list of up to 5 [followers, fee] steps`, 'invalid_terms');
+        out[k] = v.map((x) => { const f = Math.floor(Number(x?.[0])), fee = Math.floor(Number(x?.[1]));
+          if (!(f >= 1 && f <= 1e9 && fee >= 100 && fee <= 1e8)) no(400, `each step of ${label} needs followers and a fee`, 'invalid_terms'); return [f, fee]; })
+          .sort((a, b) => a[0] - b[0]);
       } else if (s.type === 'boolean') out[k] = !!v;
       else {
         const str = String(v).trim().slice(0, s.max || 500);
@@ -1166,6 +1173,7 @@ export function squadRoutes(app, h) {
 
   app.get('/api/squad/relationships/:id/deliveries', async (c) => {
     const { r } = await relParty(c, c.req.param('id'));
+    await trackSweep(DB(c), { rid: r.id, uid });
     const rows = (await DB(c).prepare(`SELECT d.*, t.slug type_slug, t.name type_name, so.platform so_platform, so.handle so_handle, CASE WHEN me.is_private = 1 THEN 'proof' ELSE me.kind END media_kind
       FROM deliveries d JOIN delivery_types t ON t.id = d.delivery_type_id LEFT JOIN socials so ON so.id = d.social_id LEFT JOIN media me ON me.id = d.media_id
       WHERE d.relationship_id = ? AND d.is_deleted = 0 ORDER BY d.created_at DESC`).bind(r.id).all()).results;
@@ -1180,6 +1188,7 @@ export function squadRoutes(app, h) {
     const type = await DB(c).prepare('SELECT * FROM delivery_types WHERE (id = ? OR slug = ?) AND is_deleted = 0').bind(b.delivery_type_id || b.delivery_type || '', b.delivery_type_id || b.delivery_type || '').first();
     if (!type) no(400, 'unknown delivery type', 'invalid');
     if (!type.is_approved) no(400, 'that delivery type is waiting for approval', 'type_pending');
+    if (json(type.criteria, {}).system) no(400, 'that one is recorded by Gorilla Squad itself', 'invalid');
     const allowed = json(r.offer_requirements, {}).delivery_types;
     if (allowed && !allowed.includes(type.slug)) no(400, `this offer accepts: ${allowed.join(', ')}`, 'type_not_allowed');
     const crit = json(type.criteria, {});
@@ -1201,9 +1210,12 @@ export function squadRoutes(app, h) {
     if (!proof_url && !note) note = media.kind === 'creator_video' ? 'Creator video uploaded' : media.is_private ? 'Screenshot uploaded' : 'File uploaded';  // the table wants a link or a note
     if (proof_url && await DB(c).prepare('SELECT 1 FROM deliveries WHERE relationship_id = ? AND proof_url = ? AND is_deleted = 0').bind(r.id, proof_url).first())
       no(409, 'that link was already reported', 'duplicate');
+    // a story, post or review has no outside record: it is logged now and paid its fixed fee in 24 hours unless flagged first
+    const snap = json(r.terms_snapshot, {}), fixed = FIXED.has(snap.offer_type);
+    const due = fixed ? t + CHECK_AFTER : null, fee = fixed ? feeFor(snap.terms, social ? (social.verified_followers ?? social.followers) : 0) : null;
     const id = uid('dl');
-    await DB(c).prepare('INSERT INTO deliveries (id, relationship_id, delivery_type_id, social_id, proof_url, note, media_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, r.id, type.id, social?.id ?? null, proof_url, note, media?.id ?? null, t, t).run();
+    await DB(c).prepare('INSERT INTO deliveries (id, relationship_id, delivery_type_id, social_id, proof_url, note, media_id, check_due_at, auto_amount_cents, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, r.id, type.id, social?.id ?? null, proof_url, note, media?.id ?? null, due, fee, t, t).run();
     return c.json({ delivery: deliveryOut(await DB(c).prepare('SELECT * FROM deliveries WHERE id = ?').bind(id).first()) }, 201);
   });
 
@@ -1238,8 +1250,8 @@ export function squadRoutes(app, h) {
           if (earned + amount > off.payout_cap_cents) no(409, `this marketer can earn up to ${(off.payout_cap_cents / 100).toFixed(2)} ${off.currency} on this offer`, 'cap_exceeded');
         }
       }
-      await DB(c).prepare('UPDATE deliveries SET status = ?, is_verified = ?, verified_by = ?, verified_at = ?, verification_note = ?, amount_cents = ?, updated_at = ? WHERE id = ?')
-        .bind(status, bool(status === 'verified'), u.id, t, note, status === 'verified' ? amount : null, t, d.id).run();
+      await DB(c).prepare('UPDATE deliveries SET status = ?, is_verified = ?, verified_by = ?, verified_at = ?, verification_note = ?, amount_cents = ?, check_due_at = NULL, updated_at = ? WHERE id = ?')
+        .bind(status, bool(status === 'verified'), u.id, t, note, status === 'verified' ? (amount ?? d.auto_amount_cents ?? null) : null, t, d.id).run();
       return c.json({ delivery: deliveryOut(await DB(c).prepare('SELECT * FROM deliveries WHERE id = ?').bind(d.id).first()) });
     });
   }
@@ -1309,6 +1321,7 @@ export function squadRoutes(app, h) {
     'delivery-types': { table: 'delivery_types', actions: ['approve', 'unapprove', 'delete', 'restore'] },
     deliveries: { table: 'deliveries', actions: ['verify', 'reject', 'delete', 'restore'] },
     media: { table: 'media', actions: ['verify', 'unverify', 'block', 'unblock', 'delete', 'restore'] },
+    links: { table: 'track_links', actions: ['block', 'unblock', 'delete', 'restore'] },
   };
 
   // ======================================================================================================
@@ -1462,6 +1475,33 @@ export function squadRoutes(app, h) {
       search: ['u.email', 'w.note', 'w.ref_id'], at: 'w.created_at',
       status: { topup: `w.kind = 'topup'`, hold: `w.kind IN ('hold', 'fee')`, earning: `w.kind = 'earning'`, payout: `w.kind IN ('payout', 'payout_return')`, refund: `w.kind = 'refund'`, adjust: `w.kind = 'adjust'` } },
   };
+  // tracking: every link, click, sale, timed check and connected store
+  Object.assign(TABLES, {
+    links: { from: `track_links l JOIN offers o ON o.id = l.offer_id JOIN marketers m ON m.id = l.marketer_id JOIN users mu ON mu.id = m.user_id
+        JOIN products p ON p.id = o.product_id JOIN sellers s ON s.id = p.seller_id JOIN users su ON su.id = s.user_id`,
+      cols: `l.id, l.code, l.relationship_id, l.destination, l.is_blocked, l.is_deleted, l.created_at, o.title offer, mu.email creator, su.email seller,
+        (SELECT COUNT(*) FROM track_clicks k WHERE k.link_id = l.id) clicks, (SELECT COUNT(*) FROM track_clicks k WHERE k.link_id = l.id AND k.is_unique = 1 AND k.is_bot = 0) real_clicks,
+        (SELECT COUNT(*) FROM track_clicks k WHERE k.link_id = l.id AND k.is_bot = 1) bots, (SELECT COALESCE(SUM(orders), 0) FROM track_sales x WHERE x.link_id = l.id AND x.is_refunded = 0) sales`,
+      search: ['l.code', 'o.title', 'mu.email', 'su.email'], at: 'l.created_at',
+      status: { blocked: 'l.is_blocked = 1', busy: 'EXISTS (SELECT 1 FROM track_clicks k WHERE k.link_id = l.id)' } },
+    clicks: { from: `track_clicks k JOIN track_links l ON l.id = k.link_id JOIN offers o ON o.id = l.offer_id JOIN marketers m ON m.id = l.marketer_id JOIN users mu ON mu.id = m.user_id`,
+      cols: `k.id, k.created_at, k.country, k.referer_host, k.is_unique, k.is_bot, k.settled_delivery_id, substr(k.ip_hash, 1, 10) visitor, l.code, o.title offer, mu.email creator`,
+      search: ['l.code', 'o.title', 'mu.email', 'k.country', 'k.referer_host'], at: 'k.created_at',
+      status: { counted: 'k.is_unique = 1 AND k.is_bot = 0', repeat: 'k.is_unique = 0 AND k.is_bot = 0', bots: 'k.is_bot = 1', paid: 'k.settled_delivery_id IS NOT NULL' } },
+    sales: { from: `track_sales x LEFT JOIN track_links l ON l.id = x.link_id LEFT JOIN offers o ON o.id = l.offer_id LEFT JOIN marketers m ON m.id = l.marketer_id LEFT JOIN users mu ON mu.id = m.user_id`,
+      cols: `x.id, x.source, x.external_id, x.product_name, x.orders, x.amount_cents, x.currency, x.is_refunded, x.is_flagged, x.flag_reason, x.settled_delivery_id, x.created_at, l.code, o.title offer, mu.email creator`,
+      search: ['x.external_id', 'x.product_name', 'l.code', 'o.title', 'mu.email'], at: 'x.created_at',
+      status: { gumroad: `x.source = 'gumroad'`, amazon: `x.source = 'amazon'`, waiting: 'x.settled_delivery_id IS NULL AND x.is_refunded = 0 AND x.is_flagged = 0', paid: 'x.settled_delivery_id IS NOT NULL', refunded: 'x.is_refunded = 1', flagged: 'x.is_flagged = 1', unmatched: 'x.link_id IS NULL' } },
+    checks: { from: `deliveries d JOIN delivery_types dt ON dt.id = d.delivery_type_id JOIN relationships r ON r.id = d.relationship_id JOIN offers o ON o.id = r.offer_id
+        JOIN marketers m ON m.id = r.marketer_id JOIN users mu ON mu.id = m.user_id LEFT JOIN socials so ON so.id = d.social_id`,
+      cols: `d.id, d.status, d.proof_url, d.note, d.media_id, d.check_due_at, d.auto_amount_cents, d.amount_cents, d.is_tracked, d.verification_note, d.created_at, dt.name kind, so.platform, so.handle, o.title offer, o.currency, mu.email creator, r.id relationship_id`,
+      search: ['o.title', 'mu.email', 'so.handle', 'd.proof_url'], at: 'd.created_at',
+      status: { timed: `d.status = 'submitted' AND d.check_due_at IS NOT NULL`, waiting: `d.status = 'submitted' AND d.check_due_at IS NULL`, auto: `d.verification_note LIKE 'Paid automatically%'`,
+        tracked: 'd.is_tracked = 1', rejected: `d.status = 'rejected'` } },
+    sources: { from: `track_sources ts JOIN users u ON u.id = ts.seller_user_id`,
+      cols: `ts.id, ts.kind, ts.last_event_at, ts.created_at, u.email seller, (SELECT COUNT(*) FROM track_sales x WHERE x.source_id = ts.id) sales`,
+      search: ['u.email', 'ts.kind'], at: 'ts.created_at', status: { gumroad: `ts.kind = 'gumroad'`, amazon: `ts.kind = 'amazon'` } },
+  });
   app.get('/api/admin/squad/table/:name', async (c) => {
     needAdmin(c);
     const T = TABLES[c.req.param('name')];

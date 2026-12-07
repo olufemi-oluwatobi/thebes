@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import WORDS_TXT from '../vendor/godtongue/web/games/words5.txt';
 import { squadRoutes } from './squad-routes.js';
+import { trackingRoutes, trackSweep } from './tracking.js';
 
 const WORDS = new Set(WORDS_TXT.split('\n').map((w) => w.trim()).filter(Boolean));
 const app = new Hono();
@@ -823,11 +824,14 @@ app.post('/api/admin/reports/:id', async (c) => {
 });
 
 // Gorilla Squad: offers, interests, relationships, deliveries and messages (see src/squad-routes.js)
+// tracking first: its admin paths would otherwise be taken by the generic /api/admin/squad/:kind routes
+// creator links (/s/<code>), store sales, and the timer that pays what is due (see src/tracking.js)
+trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError });
 squadRoutes(app, { needUser, needAdmin, fail, uid, now, json, HttpError });
 
 app.all('/api/*', (c) => fail(c, 404, 'no such endpoint'));
 
 export default {
   fetch: app.fetch,
-  scheduled: (event, env, ctx) => ctx.waitUntil(closeDue(env)),
+  scheduled: (event, env, ctx) => ctx.waitUntil(Promise.all([closeDue(env), trackSweep(env.DB, { uid })])),
 };

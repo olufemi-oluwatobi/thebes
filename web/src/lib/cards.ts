@@ -12,6 +12,7 @@ export const GOAL: Record<string, { title: string; skin: SkinId; type: TypeId }>
   traffic: { title: 'Send clicks', skin: 'holo', type: 'poster' },
   sales: { title: 'Sell it', skin: 'acid', type: 'poster' },
   newsletter: { title: 'Get readers', skin: 'paper', type: 'editorial' },
+  post: { title: 'Recommend it', skin: 'paper', type: 'editorial' },
   story: { title: 'Post it', skin: 'chrome', type: 'editorial' },
   review: { title: 'Review it', skin: 'noir', type: 'poster' },
   attention: { title: 'Hype it', skin: 'riso', type: 'poster' },

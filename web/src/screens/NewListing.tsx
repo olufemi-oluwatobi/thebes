@@ -12,17 +12,19 @@ import { kindCard, productCard } from '../lib/cards';
 import { Stepper, useGate, takeDraft, fileToData, dataToFile } from '../ui/wizard';
 
 // each goal: its reward fields (entered in currency units), suggested amounts and who it suits by default
-type GoalKey = 'traffic' | 'sales' | 'newsletter' | 'story' | 'review';
+type GoalKey = 'traffic' | 'sales' | 'newsletter' | 'story' | 'post' | 'review';
+const FIXED_GOALS: GoalKey[] = ['story', 'post', 'review'];
 const DEF: Record<GoalKey, { terms: Record<string, string>; job: string; platforms: string[]; minf: number; delivery: string | null }> = {
   traffic: { terms: { rate: '0.10', daily_cap: '' }, job: '20', platforms: [], minf: 0, delivery: null },
   sales: { terms: { mode: 'percent', percent: '15', amount: '' }, job: '50', platforms: [], minf: 0, delivery: null },
   newsletter: { terms: { rate: '0.50' }, job: '25', platforms: [], minf: 0, delivery: null },
   story: { terms: { fee: '10' }, job: '10', platforms: ['instagram', 'whatsapp', 'tiktok', 'facebook'], minf: 0, delivery: 'social_post' },
+  post: { terms: { fee: '20' }, job: '20', platforms: ['instagram', 'x', 'tiktok', 'facebook', 'linkedin'], minf: 0, delivery: 'social_post' },
   review: { terms: { fee: '50' }, job: '50', platforms: ['youtube', 'tiktok', 'instagram'], minf: 1000, delivery: 'video' },
 };
-const TITLE: Record<GoalKey, (p: string) => string> = { traffic: (p) => 'Send people to ' + p, sales: (p) => 'Sell ' + p + ' and earn on every order', newsletter: (p) => 'Grow the ' + p + ' newsletter', story: (p) => 'Put ' + p + ' in your story', review: (p) => 'Review ' + p + ' on video' };
-const UNIT: Record<GoalKey, string> = { traffic: 'click', sales: 'sale', newsletter: 'subscriber', story: 'story', review: 'video' };
-const PROOF: Record<GoalKey, string> = { traffic: 'Counted automatically through their link.', sales: 'Counted through their link. Paid once the order clears.', newsletter: 'Counted through their sign-up link.', story: 'They send a screenshot and link. You approve it.', review: 'They send the video link. You approve it.' };
+const TITLE: Record<GoalKey, (p: string) => string> = { traffic: (p) => 'Send people to ' + p, sales: (p) => 'Sell ' + p + ' and earn on every order', newsletter: (p) => 'Grow the ' + p + ' newsletter', story: (p) => 'Put ' + p + ' in your story', post: (p) => 'Recommend ' + p + ' in a post', review: (p) => 'Review ' + p + ' on video' };
+const UNIT: Record<GoalKey, string> = { traffic: 'click', sales: 'sale', newsletter: 'subscriber', story: 'story', post: 'post', review: 'video' };
+const PROOF: Record<GoalKey, string> = { traffic: 'Counted automatically through their link.', sales: 'Counted through their link. Paid once the order clears.', newsletter: 'Counted through their sign-up link.', story: 'Logged when they send it, paid 24 hours later unless you flag it.', post: 'Logged when they send the link, paid 24 hours later unless you flag it.', review: 'Logged when they send the video, paid 24 hours later unless you flag it.' };
 interface Draft { step: number; pid: string | null; type: GoalKey | null; terms: Record<string, string>; budgetOn: boolean; cur: string; budget: string; cap: string; platforms: string[]; minf: number; countries: string[]; verified: boolean; verifiedSocials: boolean; max: number; delivery: string | null; title: string; files: { file: File; url: string }[]; job: string }
 const empty = (pid?: string): Draft => ({ step: pid ? 2 : 1, pid: pid || null, type: null, terms: {}, budgetOn: false, cur: 'USD', budget: '', cap: '', platforms: [], minf: 0, countries: [], verified: false, verifiedSocials: false, max: 0, delivery: null, title: '', files: [], job: '' });
 const cents = (v: string | number | undefined) => Math.round((Number(v) || 0) * 100);
@@ -31,7 +33,9 @@ const termsOf = (L: Draft): Terms => { const t: Record<string, string> = { ...(L
   if (L.type === 'traffic') return { rate_cents: cents(t.rate), ...(+t.daily_cap ? { daily_cap: Math.round(+t.daily_cap) } : {}) };
   if (L.type === 'sales') return t.mode === 'fixed' ? { amount_cents: cents(t.amount) } : { percent: +t.percent };
   if (L.type === 'newsletter') return { rate_cents: cents(t.rate) };
-  return { fee_cents: cents(t.fee) }; };
+  // a fixed fee, stepping up with the creator's audience: tier1/tier1f, tier2/tier2f
+  const tiers = [1, 2, 3].map((i): [number, number] => [Math.round(+t['tier' + i] || 0), cents(t['tier' + i + 'f'])]).filter(([f, c]) => f > 0 && c > 0);
+  return { fee_cents: cents(t.fee), ...(tiers.length ? { tiers } : {}) }; };
 const unitCents = (t: Terms) => +( t.rate_cents || t.amount_cents || t.fee_cents || 0);
 
 export default function NewListing({ pid }: { pid?: string }) {
@@ -65,7 +69,7 @@ export default function NewListing({ pid }: { pid?: string }) {
       if (L.type === 'sales' && tv('mode') === 'percent' && !(+tv('percent') >= 1 && +tv('percent') <= 90)) return 'Commission is between 1% and 90%';
       if (L.type === 'sales' && tv('mode') === 'fixed' && !(+tv('amount') >= 0.01)) return 'Enter what each sale pays';
       if (L.type === 'traffic' || L.type === 'newsletter' && !(+tv('rate') >= 0.01)) return 'The rate must be at least ' + SYM[L.cur].trim() + '0.01';
-      if (L.type === 'story' || L.type === 'review' && !(+tv('fee') >= 1)) return 'The fee must be at least ' + SYM[L.cur].trim() + '1';
+      if (L.type && FIXED_GOALS.includes(L.type) && !(+tv('fee') >= 1)) return 'The fee must be at least ' + SYM[L.cur].trim() + '1';
       if (!(job >= 100)) return 'The budget per creator is at least ' + SYM[L.cur].trim() + '1';
     }
     if (st === 5 && L.title.trim() && L.title.trim().length < 3) return 'The name needs at least 3 characters';
@@ -107,7 +111,16 @@ export default function NewListing({ pid }: { pid?: string }) {
                 {tv('mode') === 'percent' ? <Field label="Commission" help="Of each order a creator brings."><Input type="number" min="1" max="90" suf="%" value={tv('percent')} onChange={e => setT('percent', e.target.value)} /></Field>
                   : <Field label="Per sale"><Input type="number" min="0.01" step="0.01" pre={SYM[L.cur].trim()} placeholder="5.00" value={tv('amount')} onChange={e => setT('amount', e.target.value)} /></Field>}</div>}
               {L.type === 'newsletter' && <Field label="Per subscriber"><Input type="number" min="0.01" step="0.01" pre={SYM[L.cur].trim()} value={tv('rate')} onChange={e => setT('rate', e.target.value)} /></Field>}
-              {(L.type === 'story' || L.type === 'review') && <Field label={L.type === 'story' ? 'Per story' : 'Per video'}><Input type="number" min="1" step="1" pre={SYM[L.cur].trim()} value={tv('fee')} onChange={e => setT('fee', e.target.value)} /></Field>}
+              {FIXED_GOALS.includes(L.type) && <div className="flex flex-col gap-4">
+                <Field label={{ story: 'Per story', post: 'Per post', review: 'Per video' }[L.type as 'story']}><Input type="number" min="1" step="1" pre={SYM[L.cur].trim()} value={tv('fee')} onChange={e => setT('fee', e.target.value)} /></Field>
+                <div className="rounded-2xl bg-cream-100 p-4">
+                  <div className="text-[13px] font-semibold">Pay more for bigger audiences <span className="font-normal text-ink-faint">· optional</span></div>
+                  <p className="mt-0.5 text-caption text-ink-soft">Uses the followers on the account they post from. Verified counts first.</p>
+                  {[1, 2, 3].map(i => <div key={i} className="mt-3 grid grid-cols-2 gap-2"><Input type="number" min="1" suf="followers" placeholder={['10000', '50000', '200000'][i - 1]} value={tv('tier' + i)} onChange={e => setT('tier' + i, e.target.value)} /><Input type="number" min="1" pre={SYM[L.cur].trim()} placeholder="Fee" value={tv('tier' + i + 'f')} onChange={e => setT('tier' + i + 'f', e.target.value)} /></div>)}
+                </div>
+                <p className="flex gap-2 text-small text-ink-soft"><Ic.Clock width="16" height="16" className="mt-0.5 shrink-0 text-army" />Fixed price. Each one is logged the moment it's sent and paid 24 hours later, unless you flag it.</p>
+              </div>}
+              {(L.type === 'traffic' || L.type === 'sales') && <p className="mt-4 flex gap-2 text-small text-ink-soft"><Ic.Visit width="16" height="16" className="mt-0.5 shrink-0 text-army" />{L.type === 'traffic' ? 'Tracked. Each creator gets their own link; we count real, unique clicks and pay them daily.' : 'Tracked. Each creator gets their own link. Connect Gumroad and we see every sale; for Amazon you add orders from your report.'}</p>}
             </Card>
             <Card title="Budget per creator" sub="Held from your wallet when you take someone on. Paid to them when the job is done, or returned if it's cancelled.">
               <Field label="Each creator gets up to"><Input type="number" min="1" step="1" pre={SYM[L.cur].trim()} value={L.job || DEF[L.type].job} onChange={e => set({ job: e.target.value })} /></Field>

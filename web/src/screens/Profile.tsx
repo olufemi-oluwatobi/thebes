@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore, prodOf, offerOf } from '../lib/store';
 import { go } from '../lib/router';
 import { CATS, TYPES, money, platName } from '../lib/data';
-import type { Offer, Product, ProductLite, Role, Social } from '../lib/types';
+import type { Offer, Product, ProductLite, Role, Social, TrackSource } from '../lib/types';
 import type { ReactNode } from 'react';
 import { Page, Card, StatGroup, Tabs, Button, Status, Avatar, Ic, ProductArt, Verified, Segmented, Empty, Sheet, Field, Input, Spinner, cx } from '../ui/index';
 import { SOC } from '../ui/creator';
@@ -77,6 +77,7 @@ export default function Profile() {
       </>)}
       <div className="mt-6 flex flex-col gap-6">
         {!seller && a.hasMarketer && <CreatorDetails key={(a.me?.marketer?.niches || []).join() + (a.me?.marketer?.city || '')} />}
+        {seller && a.hasSeller && <Stores />}
         {a.hasSeller && <Button tone="secondary" block onClick={() => go('plus/seller')}><Ic.Store width="18" height="18" />Edit seller account</Button>}
         {!(a.hasSeller && a.hasMarketer) && hasRole && <Button tone="secondary" block onClick={() => seller ? a.openSetup('marketer') : go('plus/seller')}>{seller ? 'Also promote offers' : 'Create a seller account'}</Button>}
       </div>
@@ -85,5 +86,28 @@ export default function Profile() {
       </Sheet>
       <VerifySheet s={ver} onClose={() => setVer(null)} />
     </Page>
+  );
+}
+
+/* the seller's stores: Gumroad tells us every sale through a creator's link; Amazon orders are added per deal from the Attribution report */
+function Stores() {
+  const { a } = useStore();
+  const [src, setSrc] = useState<TrackSource[] | null>(null);
+  useEffect(() => { a.loadSources().then(r => setSrc(r?.sources || [])); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const g = src?.find(x => x.kind === 'gumroad');
+  const copy = async (u: string) => { try { await navigator.clipboard.writeText(u); a.toast('Copied'); } catch { a.toast(u); } };
+  return (
+    <Card title="Your stores" sub="So sales through a creator's link are recorded, not claimed.">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3"><span className="font-semibold">Gumroad</span>{g ? <Status s={g.last_event_at ? 'active' : 'pending'} /> : <Button size="sm" onClick={async () => { const r = await a.connectStore('gumroad'); if (r) setSrc([...(src || []), r.source]); }}>Connect</Button>}</div>
+          {g?.ping_url && <>
+            <button onClick={() => copy(g.ping_url!)} className="flex h-12 items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-3 text-left"><span className="min-w-0 flex-1 truncate font-mono text-[12px]">{g.ping_url}</span><span className="text-caption font-bold text-army">Copy</span></button>
+            <p className="text-caption text-ink-soft">In Gumroad, open Settings, then Advanced, and paste this into Ping. {g.last_event_at ? 'Last sale heard ' + new Date(g.last_event_at).toLocaleString() + '.' : 'Nothing heard yet.'}</p></>}
+        </div>
+        <div className="border-t border-cream-200 pt-4"><div className="font-semibold">Amazon</div>
+          <p className="mt-1 text-caption text-ink-soft">Make an Amazon Attribution link for each creator and set it as their link's destination in the deal. Then add their orders from your report there.</p></div>
+      </div>
+    </Card>
   );
 }

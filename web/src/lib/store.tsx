@@ -5,7 +5,7 @@ import { kindOf, kindFromCategory, platName } from './data';
 import { coverImage } from '../ui/Cover';
 import type {
   ApiDelivery, ApiInterest, ApiMe, ApiOffer, ApiProduct, ApiRelationship, Company, Deal, Delivery, Interest, Media, Message, NewListingInput,
-  NewProductInput, Offer, Product, ProfileForm, Role, SellerForm, Setup, Social, State, Wallet,
+  NewProductInput, Offer, Product, ProfileForm, Role, SellerForm, Setup, Social, State, Tracking, TrackSource, Wallet,
 } from './types';
 
 /* ---------------- adapters: API shapes → what the screens use ---------------- */
@@ -42,7 +42,7 @@ const delA = (d: ApiDelivery): Delivery => {
   const mediaKind = !d.media ? null : d.media_kind === 'proof' || d.media_kind === 'image' ? 'image' as const : 'video' as const;
   const what = d.type?.slug === 'video' || mediaKind === 'video' ? 'video' : d.type?.slug === 'group_share' ? 'share' : d.type?.slug === 'newsletter' ? 'newsletter' : 'post';
   const kind = d.social ? platName(d.social.platform) + ' ' + what : d.type?.name || 'Delivery';
-  return { id: d.id, kind, slug: d.type?.slug, mediaKind, social: d.social ? { platform: d.social.platform, handle: d.social.handle } : null, proof: d.note || d.proof_url || '', url: d.proof_url, media: d.media,
+  return { due: d.check_due_at ?? null, autoAmount: d.auto_amount_cents ?? null, tracked: !!d.is_tracked, id: d.id, kind: d.is_tracked ? 'Tracked by Gorilla Squad' : kind, slug: d.type?.slug, mediaKind, social: d.social ? { platform: d.social.platform, handle: d.social.handle } : null, proof: d.note || d.proof_url || '', url: d.proof_url, media: d.media,
     video: mediaKind === 'video' ? 'Video' : null, status: d.status === 'submitted' ? 'pending' : d.status, amount: d.amount_cents, at: d.created_at, note: d.verification_note };
 };
 const interestA = (i: ApiInterest, offerId?: string): Interest => ({ id: i.id, offer: offerId || i.offer_id, status: i.status, msg: i.message || '', at: i.created_at,
@@ -297,6 +297,20 @@ function buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProduct
       const r = await run(() => api<{ message: Message }>(`/squad/relationships/${d.id}/messages`, { method: 'POST', body: { body } }));
       if (r) patch((s) => { s.msgs = { ...s.msgs, [d.id]: [...(s.msgs[d.id] || []), r.message] }; s.deals = (s.deals || []).map((x) => x.id === d.id ? { ...x, lastAt: r.message.created_at } : x); });
     },
+    /** a deal's link and what it counted; also pays anything that came due */
+    loadTracking: (id: string) => run(() => api<Tracking>(`/squad/relationships/${id}/tracking`), { quiet: true }),
+    async setDestination(id: string, destination: string) {
+      const r = await run(() => api(`/squad/relationships/${id}/tracking`, { method: 'PUT', body: { destination: destination || null } }));
+      if (r) toast(destination ? 'The link now goes there' : 'The link goes to the product again');
+      return !!r;
+    },
+    async reportSales(id: string, orders: number, amount_cents: number, period: string) {
+      const r = await run(() => api(`/squad/relationships/${id}/sales`, { method: 'POST', body: { orders, amount_cents, period } }));
+      if (r) toast('Orders added. They are paid on the next run.');
+      return !!r;
+    },
+    loadSources: () => run(() => api<{ sources: TrackSource[] }>('/squad/track/sources'), { quiet: true }),
+    connectStore: (kind: 'gumroad' | 'amazon') => run(() => api<{ source: TrackSource }>('/squad/track/sources', { method: 'POST', body: { kind } })),
     /** report a delivery: a link, a screenshot or a video, on one of the creator's accounts, with an optional note (e.g. "6 orders") */
     async report(d: Deal, p: { url?: string; note?: string; file?: File; socialId?: string }) {
       const social = p.socialId ? me?.socials?.find((x) => x.id === p.socialId) : me?.socials?.find((x) => !x.is_blocked);

@@ -3,10 +3,11 @@ import { Stars } from '../ui/creator';
 import { api } from '../lib/api';
 import { useStore, offerOf, prodOf } from '../lib/store';
 import { go } from '../lib/router';
-import { TYPES, SYM, money, ago, clock, platName } from '../lib/data';
+import { TYPES, SYM, money, ago, clock, platName, PAY } from '../lib/data';
 import { Ic, IconButton, Button, Avatar, Status, Tabs, Rows, Field, Input, Textarea, Select, Sheet, ProductArt, Verified, Empty, Spinner as Spin, cx } from '../ui/index';
 import { SOC } from '../ui/creator';
-import type { Deal, Delivery, Offer, ProductLite, State } from '../lib/types';
+import type { Deal, Delivery, Offer, ProductLite, State, Tracking } from '../lib/types';
+import type { ReactNode } from 'react';
 import type React from 'react';
 import { fieldLabel, fmtTerm, Bar } from './Offer';
 import { Player } from '../ui/parts';
@@ -106,11 +107,13 @@ function Panel({ d }: { d: Deal }) {
       {tab === 'overview' && seller && <RateCard d={d} />}
       {tab === 'dels' && (<div className="flex flex-col gap-4">
         <WhatCounts type={o.type} seller={seller} />
+        <TrackBox d={d} cur={cur} seller={seller} />
         {!seller && d.status === 'active' && <ReportBox d={d} />}
         {!dels ? <Spinner /> : dels.length === 0 ? <Empty icon={<Ic.Box />} title="Nothing yet" text={seller ? 'Posts, screenshots and videos the creator sends show up here for you to check.' : 'Send your first post above.'} /> :
           <ul className="flex flex-col gap-3">{dels.map((x) => <Evidence key={x.id} x={x} cur={cur} seller={seller} onOpen={() => setVid(x)}
-            onReview={() => { setVer(x); setAmt(o.terms?.fee_cents ? (Number(o.terms.fee_cents) / 100).toFixed(2) : o.terms?.rate_cents ? '' : ''); setNote(''); }} />)}</ul>}
-        <p className="text-caption text-ink-soft">{seller ? 'Nothing is paid until you verify it. Verified amounts come out of the money held for this job.' : 'The seller checks each one before it earns anything.'}</p>
+            onReview={() => { setVer(x); setAmt(x.autoAmount ? (x.autoAmount / 100).toFixed(2) : o.terms?.fee_cents ? (Number(o.terms.fee_cents) / 100).toFixed(2) : ''); setNote(''); }} />)}</ul>}
+        <p className="text-caption text-ink-soft">{PAY[o.type] === 'fixed' ? (seller ? 'If you do nothing, each one is paid 24 hours after it arrives. Flag anything that is wrong before then.' : 'Each one is paid 24 hours after you send it, unless the seller flags it.')
+          : PAY[o.type] === 'performance' ? 'Paid from what the link and the store recorded, out of the money held for this job.' : seller ? 'Nothing is paid until you verify it. Verified amounts come out of the money held for this job.' : 'The seller checks each one before it earns anything.'}</p>
       </div>)}
       {tab === 'terms' && (<div className="flex flex-col gap-4">
         <p className="flex gap-2 rounded-2xl bg-cream-100 p-4 text-small text-ink-soft"><Ic.Shield width="18" height="18" className="shrink-0" />Frozen when the application was accepted. Edits to the offer don't change this deal.</p>
@@ -169,19 +172,64 @@ function RateCard({ d }: { d: Deal }) {
   );
 }
 
-/* what counts as proof for each kind of listing */
-const COUNTS: Record<string, [string, string]> = {
-  traffic: ['Clicks', 'Share the link, then send the post and how many clicks it brought.'],
-  sales: ['Orders', 'Share the link, then send the post and how many orders came from it.'],
-  newsletter: ['Sign-ups', 'Share the sign-up link, then send the post and how many joined.'],
-  story: ['A story', 'Post the story, keep it up 24 hours, then send a screenshot.'],
-  review: ['A review video', 'Post your review, then send the link or the video itself.'],
-  attention: ['Posts', 'Post about it, then send the link.'], commission: ['Orders', 'Share your link, then send how many orders came from it.'],
-  introduction: ['An introduction', 'Introduce a buyer, then send who and when.'],
+/* what counts for each kind of listing, said to the creator and to the seller */
+const COUNTS: Record<string, [string, string, string]> = {
+  traffic: ['Real clicks, counted by the link', 'Share your link. Every real visit counts once a day per person; link previews and robots never count. Paid daily.', 'Each creator shares their own link. Real visits are counted once a day per person and paid daily; previews and robots never count.'],
+  sales: ['Sales through the link', 'Share your link. Sales through it are recorded by the store, or by the seller from their Amazon report, and paid once refunds are unlikely.', 'Each creator shares their own link. Connect Gumroad and every sale through it is recorded; for Amazon, add orders from your report.'],
+  newsletter: ['Sign-ups', 'Share the sign-up link, then send the post and how many joined.', 'They share the sign-up link, then send the post and how many joined. You check it.'],
+  story: ['A story, fixed price', 'Post it, keep it up 24 hours, and send a screenshot. It is paid automatically 24 hours after you send it, unless the seller flags it.', 'They send a screenshot when it goes up. It is paid automatically 24 hours later unless you flag it, so check it in time.'],
+  post: ['A post, fixed price', 'Post your recommendation and send the link. It is paid automatically 24 hours after you send it, unless the seller flags it.', 'They send the link when it goes up. It is paid automatically 24 hours later unless you flag it.'],
+  review: ['A review, fixed price', 'Post your honest review and send the link or the video. It is paid 24 hours after you send it, unless the seller flags it.', 'They send the link or the video. It is paid automatically 24 hours later unless you flag it.'],
+  attention: ['Posts', 'Post about it, then send the link.', 'They post about it and send the link. You check it.'], commission: ['Orders', 'Share your link, then send how many orders came from it.', 'They send how many orders came from their link. You check it.'],
+  introduction: ['An introduction', 'Introduce a buyer, then send who and when.', 'They send who they introduced and when. You check it.'],
 };
 function WhatCounts({ type, seller }: { type: string; seller: boolean }) {
-  const [h, t] = COUNTS[type] || COUNTS.traffic!;
-  return <div className="rounded-2xl bg-sage p-4"><div className="text-[11px] font-bold uppercase tracking-[1.5px] text-army">What counts: {h}</div><p className="mt-1 text-small text-ink">{seller ? t.replace(/^Share|^Post|^Introduce/, (w) => 'They ' + w.toLowerCase()).replace(/, then send/, ', then they send') : t}</p></div>;
+  const [h, mine, theirs] = COUNTS[type] || COUNTS.traffic!;
+  return <div className="rounded-2xl bg-sage p-4"><div className="text-[11px] font-bold uppercase tracking-[1.5px] text-army">What counts: {h}</div><p className="mt-1 text-small text-ink">{seller ? theirs : mine}</p></div>;
+}
+const until = (t: number) => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)); return m < 1 ? 'any minute' : m < 60 ? 'in ' + m + ' min' : 'in ' + Math.round(m / 60) + 'h'; };
+
+/* the deal's own record: the creator's link and what it counted, or the fixed-price timer */
+function TrackBox({ d, cur, seller }: { d: Deal; cur: string; seller: boolean }) {
+  const { a } = useStore();
+  const [t, setT] = useState<Tracking | null>(null), [edit, setEdit] = useState(false), [dest, setDest] = useState(''), [sale, setSale] = useState(false), [n, setN] = useState(0);
+  const [orders, setOrders] = useState(''), [amount, setAmount] = useState(''), [period, setPeriod] = useState('');
+  useEffect(() => { let on = true; const load = () => a.loadTracking(d.id).then(x => { if (on && x) { setT(x); void a.loadDels(d.id).catch(() => {}); } }); void load(); const i = setInterval(load, 20000); return () => { on = false; clearInterval(i); }; }, [d.id, n]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!t) return null;
+  const copy = async () => { try { await navigator.clipboard.writeText(t.link.url); a.toast('Link copied'); } catch { a.toast(t.link.url); } };
+  if (t.pay === 'fixed') return (
+    <div className="flex items-center gap-3 rounded-[20px] border border-cream-200 bg-paper p-4">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-cream-100 text-army"><Ic.Clock width="20" height="20" /></span>
+      <div className="min-w-0 flex-1 text-small"><div className="font-semibold">{t.due.n ? `${t.due.n} on the 24-hour timer` : 'Nothing on the timer'}</div>
+        <div className="text-ink-soft">{t.due.n && t.due.next ? 'The next one is paid ' + until(t.due.next) + (seller ? ' unless you flag it.' : '.') : seller ? 'Proof is paid 24 hours after it arrives, unless you flag it.' : 'Send proof when it goes up. It is paid 24 hours later.'}</div></div>
+    </div>
+  );
+  if (t.pay !== 'performance') return null;
+  const isSales = t.type === 'sales';
+  const tiles: [ReactNode, string][] = isSales
+    ? [[t.sales.orders, 'sales recorded'], [t.sales.waiting, 'waiting to clear'], [t.sales.refunded + t.sales.flagged, 'refunded or held']]
+    : [[t.clicks.real, 'real clicks'], [t.clicks.today, 'in the last day'], [t.clicks.bots, 'robots ignored']];
+  return (
+    <div className="flex flex-col gap-3 rounded-[20px] border border-cream-200 bg-paper p-4">
+      <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-bold uppercase tracking-[1.5px] text-ink-faint">{seller ? 'Their link' : 'Your link'}</span>{t.link.is_blocked && <Status s="paused" />}</div>
+      <button onClick={copy} className="flex h-12 items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-3 text-left"><Ic.Visit width="16" height="16" className="shrink-0 text-army" /><span className="min-w-0 flex-1 truncate font-mono text-[13px]">{t.link.url.replace(/^https?:\/\//, '')}</span><span className="text-caption font-bold text-army">Copy</span></button>
+      <div className="text-caption text-ink-soft">Sends people to <span className="break-all text-ink">{(t.link.destination || t.link.default_destination || 'the offer page').replace(/^https?:\/\//, '')}</span>{seller && <> · <button className="font-semibold text-army" onClick={() => { setDest(t.link.destination || ''); setEdit(true); }}>Change</button></>}</div>
+      <dl className="grid grid-cols-3 gap-2">{tiles.map(([v, l]) => <div key={l} className="rounded-xl bg-cream-100 p-3"><dd className="tnum font-display text-[24px] leading-none">{v}</dd><dt className="mt-1 text-[11px] leading-tight text-ink-soft">{l}</dt></div>)}</dl>
+      {isSales && t.sales.recent.length > 0 && <ul className="flex flex-col gap-1 text-caption">{t.sales.recent.slice(0, 4).map(x => <li key={x.id} className="flex items-center justify-between gap-2"><span className="text-ink-soft">{x.source === 'gumroad' ? 'Gumroad' : 'Amazon report'} · {ago(x.created_at)}{x.orders > 1 ? ' · ' + x.orders + ' orders' : ''}</span>
+        <span className={x.is_refunded || x.is_flagged ? 'text-[#ff8a8a]' : x.settled_delivery_id ? 'text-army' : 'text-[#ffd59a]'}>{x.is_refunded ? 'Refunded' : x.is_flagged ? 'Held: ' + (x.flag_reason || 'flagged') : x.settled_delivery_id ? 'Paid' : 'Clearing'} · {money(x.amount_cents, x.currency)}</span></li>)}</ul>}
+      {seller && isSales && <Button size="sm" tone="secondary" onClick={() => setSale(true)}>Add orders from your Amazon report</Button>}
+      <Sheet open={edit} onClose={() => setEdit(false)} title="Where the link goes" sub="For Amazon, paste the Attribution link you made for this creator. Leave it empty to use the product's own link."
+        footer={<Button size="lg" block onClick={async () => { if (await a.setDestination(d.id, dest.trim())) { setEdit(false); setN(n + 1); } }}>Save</Button>}>
+        <Field label="Send people to"><Input placeholder={t.link.default_destination || 'https://'} value={dest} onChange={e => setDest(e.target.value)} /></Field>
+      </Sheet>
+      <Sheet open={sale} onClose={() => setSale(false)} title="Add Amazon orders" sub="From your Amazon Attribution report, for this creator's link only."
+        footer={<Button size="lg" block disabled={!(+orders >= 1)} onClick={async () => { if (await a.reportSales(d.id, Math.round(+orders), Math.round((+amount || 0) * 100), period.trim())) { setSale(false); setOrders(''); setAmount(''); setPeriod(''); setN(n + 1); } }}>Add orders</Button>}>
+        <Field label="Orders"><Input type="number" min="1" value={orders} onChange={e => setOrders(e.target.value)} /></Field>
+        <Field label="Sales value" help="Used for a commission. Leave empty for a fixed amount per sale."><Input type="number" min="0" step="0.01" pre={SYM[cur]?.trim()} value={amount} onChange={e => setAmount(e.target.value)} /></Field>
+        <Field label="Report period" aside={<span className="text-caption text-ink-faint">Optional</span>}><Input placeholder="e.g. 1–7 December" value={period} onChange={e => setPeriod(e.target.value)} /></Field>
+      </Sheet>
+    </div>
+  );
 }
 
 /* one piece of proof: the screenshot, the video or the link, the account it went out on, and where it stands */
@@ -189,7 +237,8 @@ function Evidence({ x, cur, seller, onOpen, onReview }: { x: Delivery; cur: stri
   const host = x.url ? x.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : '';
   return (
     <li className="flex gap-3 rounded-[20px] border border-cream-200 bg-paper p-3">
-      {x.mediaKind === 'image' ? <button onClick={onOpen} className="h-[88px] w-[66px] shrink-0 overflow-hidden rounded-xl bg-cream-100"><img src={x.media || ''} alt="Screenshot" className="h-full w-full object-cover" /></button>
+      {x.tracked ? <span className="grid h-[88px] w-[66px] shrink-0 place-items-center rounded-xl bg-sage text-army"><Ic.Visit width="24" height="24" /></span>
+        : x.mediaKind === 'image' ? <button onClick={onOpen} className="h-[88px] w-[66px] shrink-0 overflow-hidden rounded-xl bg-cream-100"><img src={x.media || ''} alt="Screenshot" className="h-full w-full object-cover" /></button>
         : x.mediaKind === 'video' ? <button onClick={onOpen} className="relative h-[88px] w-[66px] shrink-0 overflow-hidden rounded-xl bg-black"><video src={x.media || ''} muted playsInline preload="metadata" className="h-full w-full object-cover opacity-80" /><span className="absolute inset-0 grid place-items-center"><span className="grid h-8 w-8 place-items-center rounded-full bg-white/90 text-black"><Ic.Play width="12" height="12" /></span></span></button>
         : <span className="grid h-[88px] w-[66px] shrink-0 place-items-center rounded-xl text-[22px] font-bold text-white" style={{ background: SOC[x.social?.platform || ''] || '#2a2736' }}>{x.social ? platName(x.social.platform)[0] : <Ic.Globe width="22" height="22" />}</span>}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -198,6 +247,8 @@ function Evidence({ x, cur, seller, onOpen, onReview }: { x: Delivery; cur: stri
         {x.proof && x.proof !== x.url && <span className="mt-1 line-clamp-2 text-[13px]">{x.proof}</span>}
         {x.url && <a href={x.url} target="_blank" rel="noopener" className="mt-1 inline-flex items-center gap-1 truncate text-[12px] font-semibold text-army hover:underline"><Ic.Visit width="13" height="13" />{host}</a>}
         {x.status === 'rejected' && x.note && <span className="mt-1 text-[12px] text-[#ff8a8a]">{x.note}</span>}
+        {x.status === 'pending' && x.due && <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-md bg-[#ffd59a]/12 px-2 py-0.5 text-[11px] font-semibold text-[#ffd59a]"><Ic.Clock width="12" height="12" />{(x.autoAmount ? money(x.autoAmount, cur) + ' ' : '') + 'pays ' + until(x.due)}{seller ? ' unless flagged' : ''}</span>}
+        {x.status === 'pending' && !x.due && x.note && x.note.startsWith('Not paid automatically') && <span className="mt-1 text-[12px] text-[#ffd59a]">{x.note}</span>}
         <div className="mt-auto flex items-center justify-between gap-2 pt-1.5">
           <span className="text-[11px] text-ink-faint">{ago(x.at)}</span>
           {x.amount ? <span className="tnum font-display text-[20px] leading-none text-army">+{money(x.amount, cur)}</span> : seller && x.status === 'pending' ? <Button size="sm" onClick={onReview}>Check</Button> : null}
