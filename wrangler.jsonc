@@ -35,7 +35,14 @@
     // Sign-in and sign-up run on Clerk (app "gorillasquad"). Public keys, not secrets.
     // The site uses production (clerk.gorillasquad.xyz) as soon as its DNS records work; until then, development.
     "CLERK_PUBLISHABLE_KEY": "pk_test_cmVhZHktaGlwcG8tOTk5Ni5jbGVyay5hY2NvdW50cy5kZXYk",
-    "CLERK_PUBLISHABLE_KEY_LIVE": "pk_live_Y2xlcmsuZ29yaWxsYXNxdWFkLnh5eiQ"
+    "CLERK_PUBLISHABLE_KEY_LIVE": "pk_live_Y2xlcmsuZ29yaWxsYXNxdWFkLnh5eiQ",
+    // Money. Listings: the first is free, then a flat price per listing (minor units: kobo, cents). No cut from creators' jobs.
+    "LISTING_PRICES": "{\"NGN\": 300000, \"USD\": 800}",
+    "JOB_FEE_BPS": "0",
+    // Wallet top-ups by card, bank transfer and mobile money through Bachs (secrets BACHS_SECRET_KEY, BACHS_WEBHOOK_SECRET;
+    // webhook URL https://gorillasquad.xyz/api/payments/bachs/webhook). Without the secret key, top-ups fall back to bank transfer.
+    "PAYMENTS_MODE": "bachs",
+    "BACHS_API_BASE": "https://api.bachs.io"
   },
   "env": {
     // npm run dev: everything local (D1, R2 on disk), sign-in links shown on screen, no AI
@@ -43,7 +50,7 @@
       "build": { "command": "true" },
       "d1_databases": [{ "binding": "DB", "database_name": "thebes", "database_id": "local", "migrations_dir": "db/migrations" }],
       "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "thebes-files" }],
-      "vars": { "CLERK_PUBLISHABLE_KEY": "pk_test_cmVhZHktaGlwcG8tOTk5Ni5jbGVyay5hY2NvdW50cy5kZXYk", "APP_URL": "http://localhost:8787", "EMAIL_MODE": "show", "EMAIL_FROM": "Thebes <hello@localhost>", "ADMIN_EMAILS": "admin@thebes.local", "AI_MODE": "off" }
+      "vars": { "CLERK_PUBLISHABLE_KEY": "pk_test_cmVhZHktaGlwcG8tOTk5Ni5jbGVyay5hY2NvdW50cy5kZXYk", "APP_URL": "http://localhost:8787", "EMAIL_MODE": "show", "EMAIL_FROM": "Thebes <hello@localhost>", "ADMIN_EMAILS": "admin@thebes.local", "AI_MODE": "off", "PAYMENTS_MODE": "fake", "LISTING_PRICES": "{\"NGN\": 300000, \"USD\": 800}", "JOB_FEE_BPS": "0" }
     }
   }
 }

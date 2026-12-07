@@ -27,7 +27,7 @@ export function offerA(o: ApiOffer): Offer {
     id: o.id, pid: o.product_id, cover: o.cover || null, files: o.attachments || [], job: o.job_budget_cents ?? null, max: o.max_relationships || null, title: o.title, desc: o.description || '', type: o.type?.slug || 'commission', terms: o.terms || {}, status: o.status,
     co: o.company?.name || o.product?.name || 'Seller', coV: !!(o.company?.is_verified || o.seller_verified),
     req: { min_followers: r.min_followers || 0, countries: r.countries || [], platforms: r.platforms || [], verified_only: !!r.verified_only, verified_socials: !!r.verified_socials, delivery_types: r.delivery_types || [] },
-    fin: { cur: f.currency || 'USD', budget: f.budget_cents ?? null, cap: f.payout_cap_cents ?? null, funded: f.funding_status === 'funded', spent: f.spent_cents || 0, fee: f.listing_fee_cents || 0, due: f.payment_due_cents || 0 },
+    fin: { cur: f.currency || 'USD', budget: f.budget_cents ?? null, cap: f.payout_cap_cents ?? null, funded: f.funding_status === 'funded', spent: f.spent_cents || 0, fee: f.listing_fee_cents || 0, due: f.payment_due_cents || 0, bps: f.platform_fee_bps ?? 0 },
     eligible: o.eligible, reasons: o.reasons || [], myInterest: mi && typeof mi === 'object' ? mi : mi ? { status: mi } : null,
     myRel: o.my_relationship || null, mine: !!o.is_owner, full: !!o.full, pending: o.pending_interests || 0, active: o.active_relationships || 0, created: o.created_at,
   };
@@ -105,6 +105,14 @@ interface Deps {
 function buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProducts }: Deps) {
   const me = S.me, seller = S.role === 'seller';
   const userName = me ? nameOf(me.user) || me.user.email.split('@')[0] : '';
+  // the listing fee is due: remember which listing, and send the seller to top up in its currency (the wallet page publishes it after)
+  const feeDue = (e: unknown, title: string, back: string) => {
+    if (!(e instanceof ApiError) || e.code !== 'listing_fee_due') return false;
+    const d = e.data as { currency?: string; amount_cents?: number; offer_id?: string };
+    try { sessionStorage.setItem('gs_wallet_for', JSON.stringify({ offer: d.offer_id || '', title, back, need: d.amount_cents || 0, cur: d.currency || 'USD', publish: true })); } catch { /* storage off */ }
+    toast(e.message); location.hash = 'topup';
+    return true;
+  };
   const needIn = (why: string) => { if (ref.current.auth === 'in') return false; patch((s) => { s.signin = { why }; }); return true; };
   const act = {
     toast, run,
@@ -215,8 +223,15 @@ function buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProduct
     async loadSent() { const r = await run(() => api<{ interests: ApiInterest[] }>('/squad/interests'), { quiet: true }); patch((s) => { s.sent = (r?.interests || []).map((i) => interestA(i)); }); },
     async toggleOffer(o: Offer) {
       const to = o.status === 'open' ? 'paused' : 'open';
-      const r = await run(() => api<{ offer: ApiOffer }>(`/squad/offers/${o.id}/status`, { method: 'POST', body: { status: to } }));
-      if (r) { putOffers([{ id: o.id, status: r.offer.status }]); toast(to === 'open' ? 'Offer is open' : 'Offer paused'); }
+      let r: { offer: ApiOffer } | null = null;
+      try { r = await api<{ offer: ApiOffer }>(`/squad/offers/${o.id}/status`, { method: 'POST', body: { status: to } }); }
+      catch (e) { if (!feeDue(e, o.title, 'offer/' + o.id)) await run(() => Promise.reject(e)); return; }
+      putOffers([{ id: o.id, status: r.offer.status }]); patch((s) => { s.feed = null; }); loadMe();
+      toast(to === 'open' ? (r.offer.listing?.paid_with === 'credit' && r.offer.listing.paid_at && Date.now() - r.offer.listing.paid_at < 60000 ? 'Live: you used a free listing' : 'Your listing is live') : 'Listing paused');
+    },
+    async publishDraft(id: string) {
+      try { const r = await api<{ offer: ApiOffer }>(`/squad/offers/${id}/status`, { method: 'POST', body: { status: 'open' } }); putOffers([{ id, status: r.offer.status }]); patch((s) => { s.feed = null; }); loadMe(); toast('Your listing is live'); return true; }
+      catch (e) { if (!feeDue(e, 'your listing', 'offer/' + id)) await run(() => Promise.reject(e)); return false; }
     },
     async accept(i: { id: string }) {
       const r = await run(() => api<{ relationship: ApiRelationship }>(`/squad/interests/${i.id}/accept`, { method: 'POST', body: {} }));
@@ -257,11 +272,17 @@ function buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProduct
           verified_only: L.verified || undefined, verified_socials: L.verifiedSocials || undefined, delivery_types: L.delivery ? [L.delivery] : undefined },
         ...(L.max ? { max_relationships: L.max } : {}), ...(L.job ? { job_budget_cents: L.job } : {}),
         status: budget ? 'draft' : 'open', currency: L.cur, ...(budget ? { budget_cents: budget } : {}), ...(L.cap ? { payout_cap_cents: L.cap } : {}) };
-      const r = await run(() => api<{ offer: ApiOffer }>('/squad/offers', { method: 'POST', body }));
-      if (!r) return null;
+      let r: { offer: ApiOffer } | null = null;
+      try { r = await api<{ offer: ApiOffer }>('/squad/offers', { method: 'POST', body }); }
+      catch (e) {
+        // saved as a draft, but the listing fee is due: top up, then it is published from the wallet page
+        if (feeDue(e, L.title || 'Promote ' + p.name, 'me')) { patch((s) => { s.myOfferIds = null; }); act.loadSeller?.(); return 'draft'; }
+        await run(() => Promise.reject(e)); return null;
+      }
       putOffers([{ ...offerA(r.offer), mine: true, co: me?.companies?.[0]?.name || p.name }]);
-      patch((s) => { s.myOfferIds = [r.offer.id, ...(s.myOfferIds || [])]; s.feed = null; });
-      toast(budget ? 'Saved. It goes live once the budget is paid.' : 'Your listing is live');
+      patch((s) => { s.myOfferIds = [r!.offer.id, ...(s.myOfferIds || [])]; s.feed = null; });
+      loadMe();
+      toast(budget ? 'Saved. It goes live once the budget is paid.' : r.offer.listing?.paid_with === 'credit' ? 'Your listing is live (free)' : 'Your listing is live');
       return r.offer.id;
     },
     async addSocial(f: { platform: string; handle: string; followers: string | number; url?: string }) {

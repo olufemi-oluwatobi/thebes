@@ -73,6 +73,9 @@ export default function Profile() {
       ) : (<>
         <StatGroup className="mt-6" items={[[earned, seller ? 'Paid out' : 'Earned'], [deals.filter(d => d.status === 'active').length, 'Active deals'], seller ? [pend, 'To review'] : [sent.filter(i => i.status === 'pending').length, 'Pending']]} />
         <Tabs value={t} onChange={setTab} items={tabs} className="mb-3 mt-6" />
+        {seller && t === 'offers' && S.me?.listing && <p className="mb-3 flex items-center gap-2 text-small text-ink-soft"><Ic.Tag width="16" height="16" className="shrink-0 text-army" />
+          {S.me.listing.free_left > 0 ? <span><b className="text-army">{S.me.listing.free_left === 1 ? '1 free listing' : S.me.listing.free_left + ' free listings'}</b> left. After that, {money(S.me.listing.prices.NGN ?? 0, 'NGN')} or {money(S.me.listing.prices.USD ?? 0, 'USD')} each.</span>
+            : <span>Each new listing is {money(S.me.listing.prices.NGN ?? 0, 'NGN')} or {money(S.me.listing.prices.USD ?? 0, 'USD')}, paid from your wallet when it goes live.</span>}</p>}
         <Card pad={false} className="overflow-hidden">{list}</Card>
       </>)}
       <div className="mt-6 flex flex-col gap-6">

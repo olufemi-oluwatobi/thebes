@@ -14,7 +14,7 @@ import { Player } from '../ui/parts';
 
 type Ctx = { o: Pick<Offer, 'id' | 'title' | 'type' | 'terms' | 'fin' | 'co'> & { coV?: boolean }; p: ProductLite; seller: boolean; other: string; verified: boolean };
 const ctx = (S: State, d: Deal): Ctx => {
-  const o: Ctx['o'] = offerOf(S, d.offer) || { id: d.offer, title: d.offerTitle || '', type: d.type || 'commission', terms: d.terms, fin: { cur: d.currency || 'USD', budget: null, cap: d.cap, spent: 0, funded: false, fee: 0, due: 0 }, co: d.sellerName };
+  const o: Ctx['o'] = offerOf(S, d.offer) || { id: d.offer, title: d.offerTitle || '', type: d.type || 'commission', terms: d.terms, fin: { cur: d.currency || 'USD', budget: null, cap: d.cap, spent: 0, funded: false, fee: 0, due: 0, bps: 0 }, co: d.sellerName };
   const p: ProductLite = (d.productId && prodOf(S, d.productId)) || { name: d.productName || '', category: 'other' };
   const seller = d.side === 'seller';
   return { o, p, seller, other: seller ? d.marketerName : d.sellerName, verified: seller ? d.marketerVerified : !!o.coV };

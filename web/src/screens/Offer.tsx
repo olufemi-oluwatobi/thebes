@@ -58,7 +58,8 @@ export default function Offer({ id }: { id: string }) {
   const left = F.budget == null ? null : Math.max(0, F.budget - F.spent), full = (F.budget != null && left === 0) || o.full;
   const visitFn = () => { if (p.url) window.open(p.url, '_blank', 'noopener'); };
 
-  const primary = mine ? <Button tone="secondary" size="lg" block disabled={o.status === 'draft' || o.status === 'closed'} onClick={() => a.toggleOffer(o)}>{o.status === 'draft' ? 'Opens once paid' : o.status === 'open' ? 'Pause listing' : o.status === 'closed' ? 'Closed' : 'Reopen listing'}</Button>
+  const waitsForBudget = o.status === 'draft' && !!o.fin.budget && !o.fin.funded;
+  const primary = mine ? <Button tone={o.status === 'draft' && !waitsForBudget ? 'primary' : 'secondary'} size="lg" block disabled={waitsForBudget || o.status === 'closed'} onClick={() => a.toggleOffer(o)}>{waitsForBudget ? 'Opens once paid' : o.status === 'draft' ? 'Publish listing' : o.status === 'open' ? 'Pause listing' : o.status === 'closed' ? 'Closed' : 'Reopen listing'}</Button>
     : accepted ? <Button size="lg" block onClick={() => go(deal ? 'chats/' + deal.id : 'chats')}><Ic.Chat width="20" height="20" />Open chat</Button>
     : mi ? <Button tone="sage" size="lg" block onClick={() => a.withdraw(o)}><Ic.Check width="20" height="20" />Applied · withdraw</Button>
     : e.known && !e.ok ? <Button size="lg" block disabled>You don't qualify yet</Button>
@@ -126,8 +127,8 @@ export default function Offer({ id }: { id: string }) {
               {F.budget ? (<>
                 {!F.funded && <p className="mb-4 rounded-2xl bg-[#ffd59a]/10 p-3 text-small text-[#ffd59a]">Pay {money(F.due, F.cur)} to put the budget in. We'll email you how to pay, and the offer opens once it lands.</p>}
                 <div className="mb-2 flex justify-between text-small"><span className="text-ink-soft">{Math.round(F.spent / F.budget * 100)}% spent</span><span className="tnum font-semibold">{money(F.spent, F.cur)} / {money(F.budget, F.cur)}</span></div><Bar pct={F.spent / F.budget * 100} />
-                <div className="mt-3"><Rows rows={[['Listing fee (' + FEE / 100 + '%)', money(F.fee, F.cur)], ['Total to pay', money(F.due, F.cur)]]} /></div></>) : (o.job ? (() => { const ds = (S.deals || []).filter(d => d.offer === o.id), paid = ds.reduce((n, d) => n + (d.earned || 0), 0), live = ds.filter(d => d.status !== 'ended').length, fee = Math.round(o.job * FEE / 10000);
-                return <Rows rows={[['Per creator', money(o.job, F.cur)], ['Fee per creator (' + FEE / 100 + '%)', money(fee, F.cur)], ['Creators taken on', String(live)], ['Held when taken on', money(live * o.job, F.cur)], ['Paid out so far', money(paid, F.cur)]]} />; })()
+                <div className="mt-3"><Rows rows={[...(F.fee ? [['Fee (' + F.bps / 100 + '%)', money(F.fee, F.cur)] as [string, string]] : []), ['Total to pay', money(F.due, F.cur)]]} /></div></>) : (o.job ? (() => { const ds = (S.deals || []).filter(d => d.offer === o.id), paid = ds.reduce((n, d) => n + (d.earned || 0), 0), live = ds.filter(d => d.status !== 'ended').length, fee = Math.round(o.job * F.bps / 10000);
+                return <Rows rows={[['Per creator', money(o.job, F.cur)], ...(fee ? [['Fee per creator (' + F.bps / 100 + '%)', money(fee, F.cur)] as [string, string]] : []), ['Creators taken on', String(live)], ['Held when taken on', money(live * o.job, F.cur)], ['Paid out so far', money(paid, F.cur)]]} />; })()
                 : <p className="text-small text-ink-soft">No budget set. You settle payouts directly with each marketer.</p>)}
             </Card>
           )}

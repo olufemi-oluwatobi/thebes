@@ -23,8 +23,11 @@ const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), 
 const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(500, 3)]);
 
 const admin = person(), sel = person(), mk = person(), mk2 = person();
+
+// listings cost money after the first: test sellers get free listings from an admin
+const giveListings = async (who, n = 100) => admin.post(`/api/admin/squad/users/${(await who.get('/api/squad/me')).user.id}/listing-credits`, { delta: n, reason: 'test seller' });
 ok('everyone signs in', (await Promise.all([signIn(admin, 'admin@thebes.local'), signIn(sel, `gs-${TAG}@ex.com`), signIn(mk, `gm-${TAG}@ex.com`), signIn(mk2, `gm2-${TAG}@ex.com`)])).every(Boolean));
-await sel.post('/api/squad/sellers', {});
+await sel.post('/api/squad/sellers', {}); await giveListings(sel);
 await mk.post('/api/squad/marketers', { country: 'NG' }); await mk2.post('/api/squad/marketers', { country: 'NG' });
 const S1 = (await mk.post('/api/squad/socials', { platform: 'youtube', handle: `rev${TAG}`, followers: 4000 })).social.id;
 await mk2.post('/api/squad/socials', { platform: 'youtube', handle: `rev2${TAG}`, followers: 9000 });

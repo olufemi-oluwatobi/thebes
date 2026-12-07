@@ -47,7 +47,7 @@ export default function App() {
   else if (r.n === 'me') view = <Profile />;
   else if (r.n === 'applicant') view = <Applicant key={r.a} id={r.a} />;
   else if (r.n === 'creator') view = <CreatorPage key={r.a} id={r.a} />;
-  else if (r.n === 'wallet') view = <Wallet />;
+  else if (r.n === 'wallet') view = <Wallet back={r.a} />;
   else if (r.n === 'topup') view = <TopUp />;
   else if (r.n === 'admin') view = <Admin />;
   else view = <Feed />;

@@ -3,7 +3,7 @@ import { useStore } from '../lib/store';
 import { api } from '../lib/api';
 import { go } from '../lib/router';
 import { money, day } from '../lib/data';
-import { Page, Card, Button, Tabs, Empty, Ic, Sheet, Input, Pills, Spinner, cx } from '../ui/index';
+import { Page, Card, Button, Tabs, Empty, Ic, Sheet, Input, Pills, Spinner, Segmented, cx } from '../ui/index';
 import { platName } from '../ui/creator';
 import type { ReactNode } from 'react';
 
@@ -159,22 +159,58 @@ function Queues({ act }: { act: Act }) {
   const n = (k: string) => (d?.[({ jobs: 'holds', topups: 'topups', payouts: 'payouts', accounts: 'checks' } as const)[k as 'jobs']] || []).length;
   return (<>
     <Pills value={tab} onChange={setTab} items={[['jobs', 'Jobs · ' + n('jobs')], ['topups', 'Top-ups · ' + n('topups')], ['payouts', 'Payouts · ' + n('payouts')], ['accounts', 'Account checks · ' + n('accounts')]]} />
-    <Card>{!d || !lists ? <Spin /> : lists[tab]?.length ? <ul className="-my-4">{lists[tab]}</ul> : <Empty icon={<Ic.Check />} title="All clear" text="Nothing waiting here." />}</Card>
+    {tab === 'payouts' ? <Batches act={act} onChange={load} /> : <Card>{!d || !lists ? <Spin /> : lists[tab]?.length ? <ul className="-my-4">{lists[tab]}</ul> : <Empty icon={<Ic.Check />} title="All clear" text="Nothing waiting here." />}</Card>}
   </>);
+}
+
+/* payouts go out in batches: gather the waiting withdrawals of one currency, send them (bank or Bachs), mark the batch paid */
+function Batches({ act, onChange }: { act: Act; onChange: () => void }) {
+  const [d, setD] = useState<{ batches: AdminRow[]; waiting: AdminRow[] } | null>(null), [open, setOpen] = useState<string | null>(null), [items, setItems] = useState<AdminRow[] | null>(null), [n, setN] = useState(0);
+  useEffect(() => { api('/admin/squad/payout-batches').then(setD).catch(() => setD({ batches: [], waiting: [] })); }, [n]);
+  useEffect(() => { setItems(null); if (open) api(`/admin/squad/payout-batches/${open}`).then((r) => setItems(r.payouts)).catch(() => setItems([])); }, [open, n]);
+  const reload = () => { setN((x) => x + 1); onChange(); };
+  const run = async (path: string, body: object, msg: string) => { if (await act(path, body, msg)) reload(); };
+  if (!d) return <Spin />;
+  const openB = d.batches.filter((b) => b.status === 'open'), done = d.batches.filter((b) => b.status === 'paid');
+  return (
+    <div className="flex flex-col gap-5">
+      <Card title="Waiting to be sent" sub="Withdrawals people have asked for. Start a batch to gather them by currency.">
+        {d.waiting.length ? <ul className="-my-2">{d.waiting.map((w, i) => <li key={w.currency} className={cx('flex items-center gap-3 py-3', i && 'border-t border-cream-200')}>
+          <div className="min-w-0 flex-1"><b className="tnum">{money(w.total_cents, w.currency)}</b><div className="text-caption text-ink-soft">{w.count} withdrawal{w.count === 1 ? '' : 's'} in {w.currency}</div></div>
+          <Button size="sm" onClick={() => run('/admin/squad/payout-batches', { currency: w.currency }, 'Batch started')}>Start {w.currency} batch</Button></li>)}</ul>
+          : <Empty icon={<Ic.Check />} title="All clear" text="No withdrawals waiting." />}
+      </Card>
+      {openB.map((b) => <Card key={b.id} title={`${b.currency} batch · ${money(b.total_cents, b.currency)}`} sub={`${b.count} to pay · started ${day(b.created_at)}. Send these, then mark the batch paid.`}
+        action={<a className="text-small font-semibold text-army hover:underline" href={`/api/admin/squad/payout-batches/${b.id}?format=csv`}>Download list</a>}>
+        {open !== b.id ? <Button size="sm" tone="secondary" onClick={() => setOpen(b.id)}>Show who to pay</Button>
+          : !items ? <Spin /> : <ul className="-my-2">{items.map((p, i) => <li key={p.id} className={cx('flex flex-col gap-2 py-3 sm:flex-row sm:items-center', i && 'border-t border-cream-200')}>
+              <div className="min-w-0 flex-1"><b className="tnum">{money(p.amount_cents, p.currency)}</b> · {p.who}<div className="[overflow-wrap:anywhere] text-caption text-ink-soft">{p.method === 'mobile_money' ? 'Mobile money' : p.method} · {p.details}</div></div>
+              {p.status === 'requested' ? <span className="flex gap-2"><Button size="sm" tone="secondary" onClick={() => run(`/admin/squad/payout-batches/${b.id}/remove/${p.id}`, {}, 'Moved to the next batch')}>Next batch</Button><Button size="sm" tone="danger" onClick={() => run(`/admin/squad/payouts/${p.id}/cancel`, {}, 'Cancelled, money returned')}>Cancel</Button></span> : <Tag>{p.status}</Tag>}</li>)}</ul>}
+        <div className="mt-4"><Button block onClick={() => run(`/admin/squad/payout-batches/${b.id}/paid`, {}, 'Batch marked paid')}>Mark all {b.count} paid</Button></div>
+      </Card>)}
+      {done.length > 0 && <Card title="Paid batches"><ul className="-my-2">{done.map((b, i) => <li key={b.id} className={cx('flex items-center justify-between gap-3 py-3 text-small', i && 'border-t border-cream-200')}><span><b className="tnum">{money(b.total_cents, b.currency)}</b> · {b.count} paid · {day(b.paid_at)}</span><a className="font-semibold text-army hover:underline" href={`/api/admin/squad/payout-batches/${b.id}?format=csv`}>List</a></li>)}</ul></Card>}
+    </div>
+  );
 }
 
 /* one person in full, with every action */
 function UserSheet({ id, onClose, act }: { id: string | null; onClose: () => void; act: Act }) {
   const { a } = useStore();
-  const [d, setD] = useState<AdminRow | null | false>(null), [adj, setAdj] = useState({ amount: '', note: '' }), [n, setN] = useState(0);
+  const [d, setD] = useState<AdminRow | null | false>(null), [adj, setAdj] = useState({ amount: '', note: '' }), [n, setN] = useState(0), [cur, setCur] = useState<'NGN' | 'USD'>('NGN'), [cr, setCr] = useState({ n: '1', reason: '' });
   useEffect(() => { if (!id) return; setD(null); api<AdminRow>('/admin/squad/users/' + id).then(setD).catch(() => setD(false)); }, [id, n]);
   const reload = () => setN((x) => x + 1);
-  const u = d ? d.user : null, bal = (d && d.balance?.USD) || 0;
+  const u = d ? d.user : null, bal = (d && d.balance?.[cur]) || 0;
   const doAdj = async (sign: 1 | -1) => {
     const c = Math.round((+adj.amount || 0) * 100) * sign;
     if (!c) return a.toast('Enter an amount');
     if (adj.note.trim().length < 3) return a.toast('Add a reason');
-    if (await act(`/admin/squad/users/${id}/adjust`, { amount_cents: c, currency: 'USD', note: adj.note.trim() }, sign > 0 ? 'Wallet credited' : 'Wallet debited')) { setAdj({ amount: '', note: '' }); reload(); }
+    if (await act(`/admin/squad/users/${id}/adjust`, { amount_cents: c, currency: cur, note: adj.note.trim() }, sign > 0 ? 'Wallet credited' : 'Wallet debited')) { setAdj({ amount: '', note: '' }); reload(); }
+  };
+  const credits = async (sign: 1 | -1) => {
+    const k = Math.round(+cr.n || 0) * sign;
+    if (!k) return a.toast('How many free listings?');
+    if (cr.reason.trim().length < 3) return a.toast('Add a reason');
+    if (await act(`/admin/squad/users/${id}/listing-credits`, { delta: k, reason: cr.reason.trim() }, sign > 0 ? 'Free listings given' : 'Free listings taken back')) { setCr({ n: '1', reason: '' }); reload(); }
   };
   const toggle = (path: string, on: string, offMsg: string, onMsg: string) => act(path, { action: on }, on.startsWith('un') || on === 'restore' ? onMsg : offMsg).then((r) => r && reload());
   return (
@@ -189,8 +225,14 @@ function UserSheet({ id, onClose, act }: { id: string | null; onClose: () => voi
             <Button size="sm" tone="danger" onClick={() => toggle(`/admin/squad/users/${id}`, u.is_deleted ? 'restore' : 'delete', 'Deleted', 'Restored')}>{u.is_deleted ? 'Restore' : 'Delete'}</Button>
           </div>
 
-          <section><div className="mb-2 flex items-baseline justify-between"><h4 className="font-semibold">Wallet</h4><b className="tnum font-display text-[26px]">{money(bal)}</b></div>
-            <div className="grid grid-cols-[1fr_2fr] gap-2"><Input type="number" step="0.01" pre="$" placeholder="0.00" value={adj.amount} onChange={(e) => setAdj({ ...adj, amount: e.target.value })} /><Input placeholder="Reason (shown in their history)" value={adj.note} onChange={(e) => setAdj({ ...adj, note: e.target.value })} /></div>
+          <section><div className="mb-2 flex items-baseline justify-between"><h4 className="font-semibold">Free listings</h4><b className="tnum font-display text-[26px]">{d.listing_free_left ?? 0}</b></div>
+            <div className="grid grid-cols-[1fr_2fr] gap-2"><Input type="number" min="1" step="1" value={cr.n} onChange={(e) => setCr({ ...cr, n: e.target.value })} /><Input placeholder="Reason, e.g. launch promo" value={cr.reason} onChange={(e) => setCr({ ...cr, reason: e.target.value })} /></div>
+            <div className="mt-2 grid grid-cols-2 gap-2"><Button size="sm" tone="secondary" onClick={() => credits(-1)}>Take back</Button><Button size="sm" onClick={() => credits(1)}>Give free listings</Button></div>
+          </section>
+
+          <section><div className="mb-2 flex items-baseline justify-between"><h4 className="font-semibold">Wallet</h4><b className="tnum font-display text-[26px]">{money(bal, cur)}</b></div>
+            <div className="mb-2"><Segmented value={cur} onChange={setCur} items={[['NGN', '₦ Naira'], ['USD', '$ Dollars']]} /></div>
+            <div className="grid grid-cols-[1fr_2fr] gap-2"><Input type="number" step="0.01" pre={cur === 'NGN' ? '₦' : '$'} placeholder="0.00" value={adj.amount} onChange={(e) => setAdj({ ...adj, amount: e.target.value })} /><Input placeholder="Reason (shown in their history)" value={adj.note} onChange={(e) => setAdj({ ...adj, note: e.target.value })} /></div>
             <div className="mt-2 grid grid-cols-2 gap-2"><Button size="sm" tone="secondary" onClick={() => doAdj(-1)}>Debit</Button><Button size="sm" onClick={() => doAdj(1)}>Credit</Button></div>
             <ul className="mt-3 max-h-64 overflow-y-auto rounded-xl bg-cream-100">{d.entries.length ? d.entries.map((e: AdminRow, i: number) => <li key={e.id} className={cx('flex items-center gap-3 px-3 py-2 text-small', i && 'border-t border-cream-200')}><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{KIND[e.kind] || e.kind}{e.note ? ' · ' + e.note : ''}</span><b className={cx('tnum', e.amount_cents > 0 && 'text-army')}>{(e.amount_cents > 0 ? '+' : '') + amt(e.amount_cents, e.currency)}</b><span className="text-caption text-ink-faint">{day(e.created_at)}</span></li>) : <li className="px-3 py-3 text-small text-ink-soft">No transactions.</li>}</ul>
           </section>

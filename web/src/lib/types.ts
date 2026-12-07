@@ -14,14 +14,16 @@ export interface Company extends Flags { id: string; slug?: string; name: string
 export interface ApiSeller extends Flags { id: string; user_id: string; company_id: string | null; bio?: string | null }
 export interface ApiMarketer extends Flags { id: string; user_id: string; country: string | null; city: string | null; bio?: string | null; niches: string[]; languages: string[]; verified_at?: number | null }
 export interface Social extends Flags { id: string; marketer_id?: string; platform: string; handle: string; url?: string | null; followers: number; audience_countries?: string[]; verified_at?: number | null; verify_requested_at?: number | null; verified_followers?: number | null; verification_note?: string | null; verify_code?: string | null }
-export interface ApiMe { user: ApiUser; seller: ApiSeller | null; marketer: ApiMarketer | null; socials: Social[]; companies: Company[]; counts?: { unread_messages: number; pending_interests: number } }
+export interface ListingAllowance { free_left: number; prices: Record<string, Cents> }
+export interface ApiMe { listing?: ListingAllowance; user: ApiUser; seller: ApiSeller | null; marketer: ApiMarketer | null; socials: Social[]; companies: Company[]; counts?: { unread_messages: number; pending_interests: number } }
 export interface Media { id: string; kind: 'image' | 'video' | 'creator_video' | 'proof'; url: string; role?: string; mime?: string; width?: number | null; height?: number | null; duration_ms?: number | null; caption?: string | null }
 export interface ApiProduct { id: string; name: string; description?: string | null; url?: string | null; category?: Category; details?: Details; cover?: string | null; image?: string | null; is_owner?: boolean }
-export interface ApiFinancials { currency?: string; budget_cents?: Cents | null; payout_cap_cents?: Cents | null; funding_status?: string; spent_cents?: Cents; listing_fee_cents?: Cents; payment_due_cents?: Cents }
+export interface ApiFinancials { platform_fee_bps?: number; currency?: string; budget_cents?: Cents | null; payout_cap_cents?: Cents | null; funding_status?: string; spent_cents?: Cents; listing_fee_cents?: Cents; payment_due_cents?: Cents }
 export interface Requirements { min_followers?: number; countries?: string[]; platforms?: string[]; verified_only?: boolean; verified_socials?: boolean; delivery_types?: string[] }
 export interface Attachment { id: string; kind: 'image' | 'video'; url: string }
 export interface ApiInterest { id: string; offer_id: string; marketer_id?: string; social_id?: string | null; message?: string | null; status: string; created_at: number; relationship_id?: string | null; marketer?: { id?: string; user: ApiPublicUser; country?: string | null; is_verified?: boolean }; social?: Social | null; offer?: { id: string; title: string; status?: string } }
 export interface ApiOffer {
+  listing?: { paid_at: number | null; paid_with: 'credit' | 'wallet' | 'grandfathered' | null; charge_cents: number | null };
   id: string; product_id: string; title: string; description?: string | null; status: string; terms?: Terms; requirements?: Requirements; financials?: ApiFinancials;
   type?: { slug: string; name?: string }; cover?: string | null; attachments?: Attachment[]; job_budget_cents?: Cents | null; max_relationships?: number | null;
   company?: Company | null; product?: Partial<ApiProduct> & { name?: string }; media?: Media[]; seller_verified?: boolean; eligible?: boolean | null; reasons?: string[];
@@ -51,7 +53,7 @@ export interface Product {
 }
 /** a product we only know by name (from an offer) */
 export type ProductLite = Pick<Product, 'name' | 'category'> & Partial<Product>;
-export interface Fin { cur: string; budget: Cents | null; cap: Cents | null; funded: boolean; spent: Cents; fee: Cents; due: Cents }
+export interface Fin { cur: string; budget: Cents | null; cap: Cents | null; funded: boolean; spent: Cents; fee: Cents; due: Cents; bps: number }
 export interface Interest { id: string; offer: string; status: string; msg: string; at: number; who: { name: string; country?: string | null; verified: boolean; social?: Social | null } | null; offerTitle?: string; relId: string | null }
 export interface Offer {
   id: string; pid: string; cover: string | null; files: Attachment[]; job: Cents | null; max: number | null; title: string; desc: string; type: string; terms: Terms; status: string;

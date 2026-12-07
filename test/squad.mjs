@@ -24,6 +24,9 @@ async function signIn(who, email) {
 }
 
 const admin = person(), sel = person(), sel2 = person(), mk = person(), mk2 = person(), mk3 = person(), anon = person();
+
+// listings cost money after the first: test sellers get free listings from an admin
+const giveListings = async (who, n = 100) => admin.post(`/api/admin/squad/users/${(await who.get('/api/squad/me')).user.id}/listing-credits`, { delta: n, reason: 'test seller' });
 ok('everyone signs in', (await Promise.all([signIn(admin, 'admin@thebes.local'), signIn(sel, `sel-${TAG}@ex.com`), signIn(sel2, `sel2-${TAG}@ex.com`),
   signIn(mk, `mk-${TAG}@ex.com`), signIn(mk2, `mk2-${TAG}@ex.com`), signIn(mk3, `mk3-${TAG}@ex.com`)])).every(Boolean));
 
@@ -41,6 +44,7 @@ ok('a new user is neither seller nor marketer', r.seller === null && r.marketer 
 ok('a product needs a seller profile', (await sel.post('/api/squad/products', { name: 'X', description: 'long enough text' })).code === 'no_seller');
 r = await sel.post('/api/squad/sellers', {});
 ok('becoming a seller', r.status === 201 && r.seller.id, JSON.stringify(r.body));
+await giveListings(sel);
 ok('becoming a seller twice is safe', (await sel.post('/api/squad/sellers', {})).status === 200);
 r = await sel.post('/api/squad/companies', { name: `Acme ${TAG}`, website: 'https://acme.example', country: 'us' });
 ok('a company is its own table', r.status === 201 && r.company.country === 'US', JSON.stringify(r.body));
@@ -49,7 +53,7 @@ ok('the seller is attached to their first company', (await sel.get('/api/squad/m
 ok('a bad website is refused', (await sel.post('/api/squad/companies', { name: 'Bad', website: 'javascript:alert(1)' })).status === 400);
 ok('someone else cannot edit the company', (await mk.patch(`/api/squad/companies/${CO}`, { name: 'Hacked' })).status === 403);
 ok('a stranger cannot join a company as seller', (await sel2.post('/api/squad/sellers', { company_id: CO })).status === 403);
-await sel2.post('/api/squad/sellers', {});
+await sel2.post('/api/squad/sellers', {}); await giveListings(sel2);
 
 // ---------- products ----------
 ok('product needs a name', (await sel.post('/api/squad/products', { description: 'A long enough description' })).status === 400);

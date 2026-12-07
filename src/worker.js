@@ -15,7 +15,7 @@ const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart
 const rand = (n = 24) => hex(crypto.getRandomValues(new Uint8Array(n)));
 const uid = (p) => p + '-' + now().toString(36) + rand(6);
 const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-const fail = (c, status, error, code) => c.json({ error, ...(code ? { code } : {}) }, status);
+const fail = (c, status, error, code, extra) => c.json({ error, ...(code ? { code } : {}), ...(extra || {}) }, status);
 const json = (s, d = {}) => { try { return JSON.parse(s || ''); } catch { return d; } };
 const slugify = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'item';
 const ROLE_RANK = { analyst: 1, editor: 2, admin: 3, owner: 4 };
@@ -48,7 +48,7 @@ async function homeOrApp(c) {
 const needUser = (c) => { const u = user(c); if (!u) throw new HttpError(401, 'sign in first', 'signin'); return u; };
 const needAdmin = (c) => { const u = needUser(c); if (u.role !== 'admin') throw new HttpError(403, 'admins only'); return u; };
 class HttpError extends Error { constructor(status, msg, code) { super(msg); this.status = status; this.code = code; } }
-app.onError((e, c) => e instanceof HttpError ? fail(c, e.status, e.message, e.code) : (console.error(e), fail(c, 500, 'something went wrong')));
+app.onError((e, c) => e instanceof HttpError ? fail(c, e.status, e.message, e.code, e.extra) : (console.error(e), fail(c, 500, 'something went wrong')));
 
 // the player: the signed-in user's, or this device's until they sign in
 async function player(c) {

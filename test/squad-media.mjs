@@ -23,8 +23,11 @@ const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), 
 const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(500, 3)]);
 
 const admin = person(), sel = person(), sel2 = person(), mk = person(), mk2 = person(), anon = person();
+
+// listings cost money after the first: test sellers get free listings from an admin
+const giveListings = async (who, n = 100) => admin.post(`/api/admin/squad/users/${(await who.get('/api/squad/me')).user.id}/listing-credits`, { delta: n, reason: 'test seller' });
 ok('everyone signs in', (await Promise.all([signIn(admin, 'admin@thebes.local'), signIn(sel, `ms-${TAG}@ex.com`), signIn(sel2, `ms2-${TAG}@ex.com`), signIn(mk, `mm-${TAG}@ex.com`), signIn(mk2, `mm2-${TAG}@ex.com`)])).every(Boolean));
-await sel.post('/api/squad/sellers', {}); await sel2.post('/api/squad/sellers', {});
+await sel.post('/api/squad/sellers', {}); await sel2.post('/api/squad/sellers', {}); await giveListings(sel); await giveListings(sel2);
 await mk.post('/api/squad/marketers', { country: 'NG' }); await mk2.post('/api/squad/marketers', { country: 'GH' });
 const SOC = (await mk.post('/api/squad/socials', { platform: 'youtube', handle: `ada${TAG}`, followers: 5000 })).social.id;
 
@@ -90,14 +93,15 @@ ok('a video must be yours', (await sel2.post('/api/squad/offers', { product_id: 
 ok('a budgeted offer cannot be created open', (await sel.post('/api/squad/offers', { product_id: P, offer_type: OTYPE, title: 'Open now', terms: { percent: 20 }, budget_cents: 100000, status: 'open' })).code === 'unfunded');
 r = await sel.post('/api/squad/offers', { product_id: P, offer_type: OTYPE, title: 'Promote Notely', terms: { percent: 20 }, budget_cents: 100000, payout_cap_cents: 40000, currency: 'usd', video_media_id: VID });
 const O = r.offer?.id, F = r.offer?.financials;
-ok('a draft offer is created with its financials', r.status === 201 && F.budget_cents === 100000 && F.currency === 'USD' && F.listing_fee_cents === 5000 && F.payment_due_cents === 105000 && F.funding_status === 'unfunded' && r.offer.video.endsWith(`${VID}/file`), JSON.stringify(r.body));
+// no cut on new listings: the budget is all that is due
+ok('a draft offer is created with its financials', r.status === 201 && F.budget_cents === 100000 && F.currency === 'USD' && F.listing_fee_cents === 0 && F.payment_due_cents === 100000 && F.funding_status === 'unfunded' && r.offer.video.endsWith(`${VID}/file`), JSON.stringify(r.body));
 ok('it cannot open until funded', (await sel.post(`/api/squad/offers/${O}/status`, { status: 'open' })).code === 'unfunded');
-ok('only an admin records funding', (await sel.post(`/api/admin/squad/offers/${O}/fund`, { amount_cents: 105000 })).status === 403);
+ok('only an admin records funding', (await sel.post(`/api/admin/squad/offers/${O}/fund`, { amount_cents: 100000 })).status === 403);
 ok('funding needs an amount', (await admin.post(`/api/admin/squad/offers/${O}/fund`, {})).status === 400);
 r = await admin.post(`/api/admin/squad/offers/${O}/fund`, { amount_cents: 50000 });
 ok('part payment leaves it unfunded', r.offer?.financials.funded_cents === 50000 && r.offer.financials.funding_status === 'unfunded', JSON.stringify(r.body));
-ok('overpaying is refused', (await admin.post(`/api/admin/squad/offers/${O}/fund`, { amount_cents: 99999 })).code === 'overpaid');
-r = await admin.post(`/api/admin/squad/offers/${O}/fund`, { amount_cents: 55000 });
+ok('overpaying is refused', (await admin.post(`/api/admin/squad/offers/${O}/fund`, { amount_cents: 50001 })).code === 'overpaid');
+r = await admin.post(`/api/admin/squad/offers/${O}/fund`, { amount_cents: 50000 });
 ok('full payment marks it funded', r.offer?.financials.funding_status === 'funded');
 ok('a funded budget is locked', (await sel.patch(`/api/squad/offers/${O}`, { budget_cents: 200000 })).code === 'locked');
 ok('...but the text can still change', (await sel.patch(`/api/squad/offers/${O}`, { title: 'Promote Notely today' })).offer?.title === 'Promote Notely today');
@@ -142,7 +146,7 @@ ok('a negative amount is refused', (await sel.post(`/api/squad/deliveries/${(awa
 // ---------- exhausting a budget ----------
 const P3 = (await sel2.post('/api/squad/products', { name: 'Tiny budget app', description: 'An app with a tiny budget.', category: 'software' })).product.id;
 const O3 = (await sel2.post('/api/squad/offers', { product_id: P3, offer_type: OTYPE, title: 'Tiny', terms: { percent: 10 }, budget_cents: 1000 })).offer.id;
-await admin.post(`/api/admin/squad/offers/${O3}/fund`, { amount_cents: 1050 });
+await admin.post(`/api/admin/squad/offers/${O3}/fund`, { amount_cents: 1000 });
 await sel2.post(`/api/squad/offers/${O3}/status`, { status: 'open' });
 const IN3 = (await mk.post(`/api/squad/offers/${O3}/interests`, { social_id: SOC })).interest.id;
 const R3 = (await sel2.post(`/api/squad/interests/${IN3}/accept`, {})).relationship.id;
@@ -170,7 +174,7 @@ const IMG2 = (await sel.up('/api/squad/media?kind=image', PNG, 'image/png')).med
 await admin.post(`/api/admin/squad/media/${IMG2}`, { action: 'block' });
 ok('a blocked file is hidden from the public', (await anon.req(`/api/squad/media/${IMG2}/file`)).status === 404);
 ok('...but the admin still sees it', (await admin.req(`/api/squad/media/${IMG2}/file`)).status === 200);
-const gone = person(); await signIn(gone, `mg-${TAG}@ex.com`); await gone.post('/api/squad/sellers', {});
+const gone = person(); await signIn(gone, `mg-${TAG}@ex.com`); await gone.post('/api/squad/sellers', {}); await giveListings(gone);
 const GM = (await gone.up('/api/squad/media?kind=image', PNG, 'image/png')).media.id;
 await gone.del('/api/squad/me');
 ok('deleting an account removes its files', (await anon.req(`/api/squad/media/${GM}/file`)).status === 404);

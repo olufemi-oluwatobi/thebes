@@ -5,15 +5,20 @@ import { api } from '../lib/api';
 import { money, day } from '../lib/data';
 import { Page, PageTitle, Card, Button, Ic, Empty, Sheet, Field, Input, Textarea, Segmented, Spinner, cx } from '../ui/index';
 import { walletFor } from './Applicant';
+import { afterTopup } from './TopUp';
 
 const KIND: Record<string, string> = { topup: 'Top-up', hold: 'Held for a job', fee: 'Fee', refund: 'Job cancelled, returned', earning: 'Job done', payout: 'Withdrawal', payout_return: 'Withdrawal cancelled', adjust: 'Adjustment' };
 
 /* #wallet: what you have, what is held in jobs, what is on its way to you, and every movement */
-export default function Wallet() {
+export default function Wallet({ back: ret = '' }: { back?: string }) {
   const { S, a } = useStore();
-  const [why] = useState(() => walletFor.take()), [out, setOut] = useState(false);
+  // a note about why they're here, unless they just came back from paying (the banner below says it)
+  const [why] = useState(() => { const v = walletFor.take(); return /paid-|cancelled-/.test(ret) || v?.publish ? null : v; }), [out, setOut] = useState(false);
   useEffect(() => { if (S.auth === 'in') a.loadWallet(); }, [S.auth]); // eslint-disable-line react-hooks/exhaustive-deps
-  const w = S.wallet, cur = 'USD';
+  const w = S.wallet;
+  const [pick, setPick] = useState<string | null>(null);
+  const has = (c: string) => !!(w?.balance?.[c] || w?.held?.[c] || w?.incoming?.[c]);
+  const cur = pick || (why?.cur) || (has('NGN') || !has('USD') ? 'NGN' : 'USD');
   if (S.auth === 'out') return <Page><PageTitle h="Wallet" tag="get paid, pay creators." /><Empty icon={<Ic.Wallet />} title="Your wallet" text="Sign in to top up and pay creators, or to get paid." action={<Button onClick={() => a.openSignin()}>Sign in</Button>} /></Page>;
   const bal = w?.balance?.[cur] || 0, held = w?.held?.[cur] || 0, incoming = w?.incoming?.[cur] || 0;
   const cancelTopup = async (t: { id: string }) => { if (await a.run(() => api(`/squad/wallet/topups/${t.id}/cancel`, { method: 'POST', body: {} }))) a.loadWallet(); };
@@ -22,6 +27,8 @@ export default function Wallet() {
     <Page crumb="Wallet" onBack={why ? () => (why.back ? go(why.back) : go('me')) : undefined}>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
         <PageTitle h="Wallet" tag="get paid, pay creators." className="!mb-0" />
+        {/paid-|cancelled-/.test(ret) && <Returned ret={ret} />}
+        <Segmented value={cur} onChange={(v) => setPick(v)} items={[['NGN', '₦ Naira'], ['USD', '$ Dollars']]} />
         {why && <div className="flex gap-3 rounded-card bg-[#ffd59a]/10 p-4 text-small text-[#ffd59a]"><Ic.Wallet width="20" height="20" className="shrink-0" /><span>Top up to take on {why.who} for <b>{why.title}</b>. {why.need ? money(why.need, cur) + ' is held from your wallet when you accept.' : ''}</span></div>}
         <Card>
           <div className="text-[11px] font-bold uppercase tracking-[1.5px] text-ink-faint">Balance</div>
@@ -64,6 +71,38 @@ export default function Wallet() {
   );
 }
 
+/* back from Bachs' checkout: wait for Bachs to confirm, then (if a listing was waiting) publish it */
+function Returned({ ret }: { ret: string }) {
+  const { a } = useStore();
+  const paid = ret.startsWith('paid-'), id = ret.replace(/^(paid|cancelled)-/, '');
+  const [st, setSt] = useState<{ status: string; amount_cents: number; currency: string } | null>(null), [tries, setTries] = useState(0), [busy, setBusy] = useState(false);
+  const next = afterTopup.peek();
+  useEffect(() => {
+    if (!paid) { afterTopup.clear(); return; }
+    let stop = false;
+    const look = async () => {
+      const r = await api<{ topup: { status: string; amount_cents: number; currency: string } }>(`/squad/wallet/topups/${id}`).catch(() => null);
+      if (stop) return;
+      if (r) setSt(r.topup);
+      if (r?.topup.status === 'credited') { a.loadWallet(); return; }
+      setTries((n) => n + 1);
+      if (tries < 40) setTimeout(look, 3000);
+    };
+    look();
+    return () => { stop = true; };
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const publish = async () => { if (!next?.offer) return; setBusy(true); const ok = await a.publishDraft(next.offer); setBusy(false); if (ok) { afterTopup.clear(); go('offer/' + next.offer); } };
+  if (!paid) return <div className="flex gap-3 rounded-card bg-cream-100 p-4 text-small"><Ic.X width="20" height="20" className="shrink-0 text-ink-soft" /><span>Payment cancelled. Nothing was charged.</span></div>;
+  if (st?.status === 'credited') return (
+    <div className="flex flex-col gap-3 rounded-card bg-sage p-4 text-small text-army">
+      <span className="flex gap-3"><Ic.Check width="20" height="20" className="shrink-0" /><span><b>{money(st.amount_cents, st.currency)}</b> is in your wallet.</span></span>
+      {next?.publish && next.offer && <Button onClick={publish} disabled={busy}>{busy ? 'Publishing…' : 'Publish ' + next.title + ' now'}</Button>}
+      {!next?.publish && next?.back && <Button tone="secondary" onClick={() => { afterTopup.clear(); go(next.back); }}>Carry on</Button>}
+    </div>
+  );
+  return <div className="flex gap-3 rounded-card bg-[#ffd59a]/10 p-4 text-small text-[#ffd59a]"><Ic.Clock width="20" height="20" className="shrink-0" /><span>{tries >= 40 ? "Bachs hasn't confirmed the payment yet. It'll show here as soon as it does; you don't need to pay again." : 'Payment received. Waiting for Bachs to confirm it…'}</span></div>;
+}
+
 function WithdrawSheet({ open, onClose, max, cur }: { open: boolean; onClose: () => void; max: number; cur: string }) {
   const { a } = useStore();
   const [amt, setAmt] = useState(''), [method, setMethod] = useState<'bank' | 'mobile_money' | 'crypto'>('bank'), [details, setDetails] = useState(''), [busy, setBusy] = useState(false);
@@ -77,7 +116,7 @@ function WithdrawSheet({ open, onClose, max, cur }: { open: boolean; onClose: ()
   return (
     <Sheet open={open} onClose={onClose} title="Withdraw" sub={'Up to ' + money(max, cur) + '.'} footer={<Button size="lg" block disabled={busy} onClick={send}>{busy ? 'Sending…' : cents ? 'Withdraw ' + money(cents, cur) : 'Withdraw'}</Button>}>
       <div className="flex flex-col gap-5">
-        <Field label="Amount" aside={<button type="button" className="text-small font-semibold text-army" onClick={() => setAmt((max / 100).toFixed(2))}>All</button>}><Input type="number" min="1" step="0.01" pre="$" placeholder="0.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></Field>
+        <Field label="Amount" aside={<button type="button" className="text-small font-semibold text-army" onClick={() => setAmt((max / 100).toFixed(2))}>All</button>}><Input type="number" min="1" step="0.01" pre={cur === 'NGN' ? '₦' : '$'} placeholder="0.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></Field>
         <Field label="Send it to"><Segmented value={method} onChange={setMethod} items={[['bank', 'Bank'], ['mobile_money', 'Mobile money'], ['crypto', 'USDT/USDC']]} /></Field>
         <Field label={method === 'bank' ? 'Bank, account number and name' : method === 'mobile_money' ? 'Network, number and name' : 'Network and wallet address'}><Textarea rows={3} maxLength={500} value={details} onChange={(e) => setDetails(e.target.value)} placeholder={method === 'bank' ? 'GTBank · 0123456789 · Ama Mensah' : method === 'mobile_money' ? 'MTN · 024 000 0000 · Ama Mensah' : 'USDT on Tron · T…'} /></Field>
       </div>

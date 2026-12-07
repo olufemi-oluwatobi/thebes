@@ -8,10 +8,10 @@ import { CreatorView, useCreator, platName, countryName, k } from '../ui/creator
 import type { ApiInterest, Offer, Requirements, Wallet } from '../lib/types';
 
 type Application = ApiInterest & { offer: { id: string; title: string; type?: string; requirements?: Requirements } };
-export interface WalletFor { offer: string; title: string; who: string; back: string; need: number }
+export interface WalletFor { offer: string; title: string; who?: string; back: string; need: number; cur?: string; publish?: boolean }
 
 // what taking one creator on costs: the budget per creator plus our fee, held from the seller's wallet
-export const holdFor = (o?: Offer | null) => o?.job ? o.job + Math.round(o.job * FEE / 10000) : 0;
+export const holdFor = (o?: Offer | null) => o?.job ? o.job + Math.round(o.job * (o.fin?.bps ?? FEE) / 10000) : 0;
 // can the seller take someone on? Listings with a budget per creator need it in the wallet; older listings need a funded budget
 export const hasFunds = (o?: Offer | null, wallet?: Wallet | null) => o?.job ? (wallet?.balance?.[o.fin?.cur || 'USD'] || 0) >= holdFor(o) : !!(o?.fin?.budget && o.fin.funded && o.fin.budget - o.fin.spent > 0);
 export const walletFor = { set: (v: WalletFor) => { try { sessionStorage.setItem('gs_wallet_for', JSON.stringify(v)); } catch { /* storage off */ } }, take: (): WalletFor | null => { try { const v = JSON.parse(sessionStorage.getItem('gs_wallet_for') || 'null'); sessionStorage.removeItem('gs_wallet_for'); return v; } catch { return null; } } };
@@ -40,7 +40,7 @@ export default function Applicant({ id }: { id: string }) {
 
   const interested = async () => {
     const w = await a.loadWallet();
-    if (!hasFunds(o, w)) { walletFor.set({ offer: i.offer_id, title: i.offer.title, who: name, back: 'applicant/' + id, need: holdFor(o) }); a.toast('Top up to take on ' + name); return go(o?.job ? 'topup' : 'wallet'); }
+    if (!hasFunds(o, w)) { walletFor.set({ offer: i.offer_id, title: i.offer.title, who: name, back: 'applicant/' + id, need: holdFor(o), cur: o?.fin?.cur || 'USD' }); a.toast('Top up to take on ' + name); return go(o?.job ? 'topup' : 'wallet'); }
     setBusy(true); const rel = await a.accept({ id: i.id }); setBusy(false); if (rel) { walletFor.take(); a.loadWallet(); go('chats/' + rel); }
   };
   const notInterested = async () => { setBusy(true); await a.deny({ id: i.id }); setBusy(false); setI({ ...i, status: 'denied' }); };
