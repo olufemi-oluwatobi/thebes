@@ -31,7 +31,12 @@
     "EMAIL_MODE": "resend",               // "resend" sends sign-in links (secret RESEND_API_KEY); "show" returns them (local only)
     "EMAIL_FROM": "Gorilla Squad <hello@gorillasquad.xyz>",
     "ADMIN_EMAILS": "",                   // comma-separated: these accounts become admins when they sign in
-    "AI_MODE": "live"                     // "live" uses Workers AI to word and colour designs; "off" uses the template defaults
+    "AI_MODE": "live",                    // "live" uses Workers AI to word and colour designs; "off" uses the template defaults
+    // Google sign-in through Firebase (Project settings → Your apps → Web app). Public values, not secrets.
+    // Empty: the "Continue with Google" button stays hidden and email links still work.
+    "FIREBASE_API_KEY": "",
+    "FIREBASE_AUTH_DOMAIN": "",
+    "FIREBASE_PROJECT_ID": ""
   },
   "env": {
     // npm run dev: everything local (D1, R2 on disk), sign-in links shown on screen, no AI

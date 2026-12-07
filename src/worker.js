@@ -5,6 +5,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import WORDS_TXT from '../vendor/godtongue/web/games/words5.txt';
 import { squadRoutes } from './squad-routes.js';
 import { trackingRoutes, trackSweep } from './tracking.js';
+import { firebaseConfig, verifyFirebaseToken } from './firebase-auth.js';
 
 const WORDS = new Set(WORDS_TXT.split('\n').map((w) => w.trim()).filter(Boolean));
 const app = new Hono();
@@ -105,15 +106,22 @@ app.get('/auth/verify', async (c) => {
   const row = await DB.prepare('SELECT * FROM login_tokens WHERE token_hash = ?').bind(await sha(token)).first();
   if (!row || row.used_at || row.expires_at < t) return c.redirect('/app/#signin');
   await DB.prepare('UPDATE login_tokens SET used_at = ? WHERE token_hash = ?').bind(t, row.token_hash).run();
-  let u = await DB.prepare('SELECT * FROM users WHERE email = ?').bind(row.email).first();
+  await startSession(c, row.email);
+  return c.redirect('/app/#feed');
+});
+
+// find or create the user for this email, then sign this browser in (email link and Google both end here)
+async function startSession(c, email, name) {
+  const DB = c.env.DB, t = now();
+  let u = await DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
   const admins = String(c.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
   if (!u) {
-    let handle = slugify(row.email.split('@')[0]).replace(/-/g, '.').slice(0, 16) || 'player';
+    let handle = slugify(email.split('@')[0]).replace(/-/g, '.').slice(0, 16) || 'player';
     if (await DB.prepare('SELECT 1 FROM users WHERE handle = ?').bind(handle).first()) handle = handle.slice(0, 12) + rand(2).slice(0, 4);
     u = { id: uid('u') };
     await DB.prepare('INSERT INTO users (id, email, handle, role, verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(u.id, row.email, handle, admins.includes(row.email) ? 'admin' : 'user', t, t, t).run();
-  } else if (admins.includes(row.email) && u.role !== 'admin') await DB.prepare("UPDATE users SET role = 'admin' WHERE id = ?").bind(u.id).run();
+      .bind(u.id, email, handle, admins.includes(email) ? 'admin' : 'user', t, t, t).run();
+  } else if (admins.includes(email) && u.role !== 'admin') await DB.prepare("UPDATE users SET role = 'admin' WHERE id = ?").bind(u.id).run();
   // this device's plays become the user's, if the user has none yet
   const dev = getCookie(c, 'td');
   if (dev && !(await DB.prepare('SELECT 1 FROM players WHERE user_id = ?').bind(u.id).first()))
@@ -122,7 +130,18 @@ app.get('/auth/verify', async (c) => {
   await DB.prepare('INSERT INTO sessions (id_hash, user_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)')
     .bind(await sha(sid), u.id, t, t + 30 * DAY, (c.req.header('user-agent') || '').slice(0, 200)).run();
   setCookie(c, 'ts', sid, { path: '/', httpOnly: true, secure: true, sameSite: 'Lax', maxAge: 30 * 86400 });
-  return c.redirect('/app/#feed');
+  if (name && !u.display_name) await DB.prepare('UPDATE users SET display_name = ? WHERE id = ? AND display_name IS NULL').bind(String(name).slice(0, 80), u.id).run();
+  return u;
+}
+
+// ---------- sign in with Google (Firebase) ----------
+app.get('/api/auth/config', (c) => c.json({ google: firebaseConfig(c.env) }));
+app.post('/api/auth/firebase', async (c) => {
+  const { idToken } = await c.req.json().catch(() => ({}));
+  let who;
+  try { who = await verifyFirebaseToken(idToken, c.env); } catch (e) { return fail(c, 401, e.message || 'Google sign-in failed'); }
+  await startSession(c, who.email, who.name);
+  return c.json({ ok: true });
 });
 
 app.post('/api/auth/signout', async (c) => {
