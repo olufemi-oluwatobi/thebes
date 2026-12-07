@@ -32,11 +32,8 @@
     "EMAIL_FROM": "Gorilla Squad <hello@gorillasquad.xyz>",
     "ADMIN_EMAILS": "",                   // comma-separated: these accounts become admins when they sign in
     "AI_MODE": "live",                    // "live" uses Workers AI to word and colour designs; "off" uses the template defaults
-    // Google sign-in through Firebase (Project settings → Your apps → Web app). Public values, not secrets.
-    // Empty: the "Continue with Google" button stays hidden and email links still work.
-    "FIREBASE_API_KEY": "",
-    "FIREBASE_AUTH_DOMAIN": "",
-    "FIREBASE_PROJECT_ID": ""
+    // Sign-in and sign-up run on Clerk (app "gorillasquad"). Public key, not a secret.
+    "CLERK_PUBLISHABLE_KEY": "pk_test_cmVhZHktaGlwcG8tOTk5Ni5jbGVyay5hY2NvdW50cy5kZXYk"
   },
   "env": {
     // npm run dev: everything local (D1, R2 on disk), sign-in links shown on screen, no AI
@@ -44,7 +41,7 @@
       "build": { "command": "true" },
       "d1_databases": [{ "binding": "DB", "database_name": "thebes", "database_id": "local", "migrations_dir": "db/migrations" }],
       "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "thebes-files" }],
-      "vars": { "APP_URL": "http://localhost:8787", "EMAIL_MODE": "show", "EMAIL_FROM": "Thebes <hello@localhost>", "ADMIN_EMAILS": "admin@thebes.local", "AI_MODE": "off" }
+      "vars": { "CLERK_PUBLISHABLE_KEY": "pk_test_cmVhZHktaGlwcG8tOTk5Ni5jbGVyay5hY2NvdW50cy5kZXYk", "APP_URL": "http://localhost:8787", "EMAIL_MODE": "show", "EMAIL_FROM": "Thebes <hello@localhost>", "ADMIN_EMAILS": "admin@thebes.local", "AI_MODE": "off" }
     }
   }
 }

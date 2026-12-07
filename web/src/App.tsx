@@ -15,6 +15,7 @@ import CreatorPage from './screens/CreatorPage';
 import Wallet from './screens/Wallet';
 import TopUp from './screens/TopUp';
 import Admin from './screens/Admin';
+import { resumeClerk } from './lib/clerk';
 import type { Role } from './lib/types';
 
 type TabKey = 'feed' | 'chats' | 'plus' | 'wallet' | 'me';
@@ -30,6 +31,8 @@ export default function App() {
   const { S, a } = useStore();
   const signedUp = !!(S.me?.seller || S.me?.marketer); // has a squad profile already, not just an email
   useEffect(() => { if (r.n === 'signin') { if (S.auth === 'out') { try { localStorage.setItem('gs_next', '#signin/' + (r.a || 'feed')); } catch { /* storage off */ } a.openSignin(WHY[r.a]); } else if (S.auth === 'in') go(signedUp ? 'me' : r.a || 'feed'); } if (r.n === 'sell') go('plus'); if (r.n === 'board') go('feed'); }, [r.n, S.auth]); // eslint-disable-line react-hooks/exhaustive-deps
+  // back from Clerk's sign-in page: finish signing in here
+  useEffect(() => { if (S.auth === 'out') resumeClerk().then(err => err && a.toast(err)); }, [S.auth]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (S.auth === 'in' && !S.deals) a.loadDeals(); }, [S.auth, S.role, !!S.deals]); // eslint-disable-line react-hooks/exhaustive-deps
   // after the email link signs someone in, take them back to what they were doing
   useEffect(() => { if (S.auth !== 'in') return; let n: string | null = null; try { n = localStorage.getItem('gs_next'); localStorage.removeItem('gs_next'); } catch { /* storage off */ } if (n && n !== location.hash) location.hash = n; }, [S.auth]);
