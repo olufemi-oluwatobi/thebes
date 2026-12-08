@@ -107,8 +107,8 @@ export function shopRoutes(app, { needUser, uid, now, HttpError, track }) {
 
   // ---------- the public product page ----------
   async function shopOf(c, pid, owner = false) {
-    const p = await DB(c).prepare(`SELECT p.*, s.user_id seller_user_id, u.display_name seller_name, u.handle seller_handle, co.name company_name, co.is_verified co_verified
-      FROM products p JOIN sellers s ON s.id = p.seller_id JOIN users u ON u.id = s.user_id LEFT JOIN companies co ON co.id = p.company_id WHERE p.id = ?`).bind(pid).first();
+    const p = await DB(c).prepare(`SELECT p.*, a.r2_key image_key, s.user_id seller_user_id, u.display_name seller_name, u.handle seller_handle, co.name company_name, co.is_verified co_verified
+      FROM products p JOIN sellers s ON s.id = p.seller_id JOIN users u ON u.id = s.user_id LEFT JOIN companies co ON co.id = p.company_id LEFT JOIN assets a ON a.id = p.image_asset_id WHERE p.id = ?`).bind(pid).first();
     if (!p) return null;
     const all = await files(c, pid);
     const pub = all.filter((f) => PUBLIC_ROLES.includes(f.role));
@@ -117,7 +117,7 @@ export function shopRoutes(app, { needUser, uid, now, HttpError, track }) {
     const owned = owner || !!g;
     const kept = all.filter((f) => !PUBLIC_ROLES.includes(f.role));
     return {
-      id: p.id, name: p.name, description: p.description, kind: det.kind || null, hosted: !!p.hosted, price_cents: p.price_cents, currency: p.currency, youtube_id: p.youtube_id,
+      id: p.id, name: p.name, description: p.description, image: p.cover_media_id ? '/api/squad/media/' + p.cover_media_id + '/file' : p.image_key ? '/files/' + p.image_key : (/^https:\/\//.test(det.image || '') ? det.image : null), kind: det.kind || null, hosted: !!p.hosted, price_cents: p.price_cents, currency: p.currency, youtube_id: p.youtube_id,
       maker: { name: p.company_name || p.seller_name || 'Seller', handle: p.seller_handle || null, verified: !!p.co_verified },
       samples: pub.map((f) => fileOut(f, (x) => `/api/shop/p/${pid}/sample/${x.id}`)),
       includes: { files: kept.filter((f) => f.role === 'deliverable').length, tracks: kept.filter((f) => f.role === 'track').length, videos: kept.filter((f) => f.role === 'video' || f.role === 'lesson').length, link: !!p.access_url },
