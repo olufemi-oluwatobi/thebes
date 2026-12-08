@@ -18,10 +18,14 @@ export const TYPES: Record<string, OfferType> = {
   story: { name: 'Story', reward: (t, cur = 'USD') => money(n(t.fee_cents), cur), sub: () => 'per story', unit: 'story' },
   post: { name: 'Post', reward: (t, cur = 'USD') => money(n(t.fee_cents), cur), sub: () => 'per post', unit: 'post' },
   review: { name: 'Review', reward: (t, cur = 'USD') => money(n(t.fee_cents), cur), sub: () => 'per review video', unit: 'video' },
+  open: { name: 'Open program', reward: t => t.percent + '%', sub: t => 'of every sale, paid by ' + programName(String(t.program || '')), unit: 'sale' },
   introduction: { name: 'Introduction', blurb: 'Introduce a buyer, share the contract', fields: [['share_percent', 'Your share %', 10], ['min_contract_cents', 'Min contract (cents)', 2000000]], reward: t => t.share_percent + '%', sub: (t, cur = 'USD') => 'of the contract' + (t.min_contract_cents ? ' · min ' + money(n(t.min_contract_cents), cur) : ''), unit: 'deal' },
 };
 // our cut on a creator's job budget, for new listings. Listings pay a flat fee to go live instead; older listings keep their own rate (fin.bps).
 export const FEE = 0;
+// the open affiliate programs Gorilla Squad lists from
+export const programName = (k: string) => ({ gumroad: 'Gumroad', selar: 'Selar' } as Record<string, string>)[k] || 'the program';
+export const programJoin = (k: string) => ({ gumroad: 'https://help.gumroad.com/article/249-affiliate-faq', selar: 'https://help.selar.co/portal/en/kb/articles/how-does-the-selar-affiliate-network-work' } as Record<string, string>)[k] || '';
 export const bgFor = (p: { category?: string }) => { const c = CAT_BG[p.category as Category] || CAT_BG.other; return `linear-gradient(165deg,${c[0]},${c[1]})`; };
 export const initials = (s?: string | null) => String(s || '?').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase() || '?';
 export const COUNTRIES: [string, string][] = [['NG', 'Nigeria'], ['GH', 'Ghana'], ['KE', 'Kenya'], ['ZA', 'South Africa'], ['US', 'United States'], ['GB', 'United Kingdom']];
@@ -65,6 +69,8 @@ export const GOALS: Goal[] = [
   ['attention', 'Get me attention', 'Creators post about it and send people your way.', 'A click, view or post'],
   ['commission', 'Sell it for me', 'Creators sell it with their own link.', 'A sale'],
   ['introduction', 'Introduce me to buyers', 'Creators connect you with a company that needs it.', 'A signed contract'],
+  // listed by Gorilla Squad only: real products from affiliate programs anyone can join
+  ['open', 'Open program', 'A real product from an open affiliate program.', 'A sale on the program'],
 ];
 export const NEW_GOALS = GOALS.slice(0, 6);
 /** how a goal is paid: fixed fee after a 24-hour check, or per unit the system counts */

@@ -96,7 +96,7 @@ export interface Creator { marketer: ApiMarketer; user: ApiPublicUser | null; so
 
 /** a deal's tracking (/api/squad/relationships/:id/tracking) */
 export interface Tracking {
-  pay: 'fixed' | 'performance' | 'checked'; type: string; terms: Terms; side: 'seller' | 'marketer' | 'admin';
+  pay: 'fixed' | 'performance' | 'checked' | 'external'; type: string; terms: Terms; side: 'seller' | 'marketer' | 'admin';
   link: { code: string; url: string; destination: string | null; default_destination: string | null; is_blocked: boolean };
   clicks: { total: number; real: number; bots: number; today: number; paid: number };
   sales: { n: number; orders: number; cents: number; refunded: number; waiting: number; flagged: number;

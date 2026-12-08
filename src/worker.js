@@ -862,7 +862,7 @@ app.post('/api/admin/reports/:id', async (c) => {
 // Gorilla Squad: offers, interests, relationships, deliveries and messages (see src/squad-routes.js)
 // tracking first: its admin paths would otherwise be taken by the generic /api/admin/squad/:kind routes
 // creator links (/s/<code>), store sales, and the timer that pays what is due (see src/tracking.js)
-trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError });
+trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError, track });
 squadRoutes(app, { needUser, needAdmin, fail, uid, now, json, HttpError, track });
 
 app.all('/api/*', (c) => fail(c, 404, 'no such endpoint'));

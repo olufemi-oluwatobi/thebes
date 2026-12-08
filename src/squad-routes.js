@@ -804,6 +804,7 @@ export function squadRoutes(app, h) {
     if (!p) no(404, 'no such product of yours', 'not_found');
     if (p.is_blocked) no(403, 'this product is blocked', 'blocked');
     const type = await approvedOfferType(c, b.offer_type_id || b.offer_type || '');
+    if (type.slug === 'open' && !isAdmin(c)) no(403, 'only Gorilla Squad lists open affiliate programs', 'forbidden');
     const title = text(b.title, 'title', { min: 3, max: 120, required: true });
     const description = text(b.description, 'description', { max: 5000 });
     const terms = checkTerms(json(type.criteria, {}), b.terms);
@@ -909,6 +910,7 @@ export function squadRoutes(app, h) {
       const used = (await DB(c).prepare('SELECT COUNT(*) n FROM relationships WHERE offer_id = ?').bind(id).first()).n;
       if (used) no(409, 'the offer type cannot change once someone has taken the offer', 'locked');
       const type = await approvedOfferType(c, b.offer_type_id || b.offer_type);
+      if ((type.slug === 'open' || o.type_slug === 'open') && !isAdmin(c)) no(403, 'only Gorilla Squad lists open affiliate programs', 'forbidden');
       set.offer_type_id = type.id; typeCriteria = json(type.criteria, {});
       if (!('terms' in b)) no(400, 'send new terms with a new offer type', 'invalid_terms');
     }
@@ -990,14 +992,25 @@ export function squadRoutes(app, h) {
     if (!e.eligible) return c.json({ error: e.reasons[0], code: 'not_eligible', reasons: e.reasons }, 403);
     const message = text(b.message, 'message', { max: 2000 });
     const iid = uid('in');
+    // an open affiliate program has no seller to review anyone: the marketer joins at once and gets a deal
+    const open = o.type_slug === 'open', rid = open ? uid('rl') : null;
+    const q = [DB(c).prepare('INSERT INTO interests (id, offer_id, marketer_id, social_id, message, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(iid, id, m.id, social?.id ?? null, message, t, t)];
+    if (open) {
+      const snapshot = JSON.stringify({ offer_type: 'open', title: o.title, terms: json(o.terms, {}), requirements: json(o.requirements, {}), accepted_at: t });
+      q.push(DB(c).prepare(`UPDATE interests SET status = 'accepted', decided_by = ?, decided_at = ?, decision_note = 'open program: joined at once', updated_at = ? WHERE id = ?`).bind(o.seller_user_id, t, t, iid));
+      q.push(DB(c).prepare('INSERT INTO relationships (id, offer_id, marketer_id, interest_id, terms_snapshot, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(rid, id, m.id, iid, snapshot, t, t));
+    }
     try {
-      await DB(c).prepare('INSERT INTO interests (id, offer_id, marketer_id, social_id, message, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .bind(iid, id, m.id, social?.id ?? null, message, t, t).run();
+      await DB(c).batch(q);
     } catch (err) {
       if (String(err).includes('UNIQUE')) no(409, 'you already asked for this offer', 'duplicate');
       throw err;
     }
-    return c.json({ interest: interestOut(await DB(c).prepare('SELECT * FROM interests WHERE id = ?').bind(iid).first()) }, 201);
+    const interest = interestOut(await DB(c).prepare('SELECT * FROM interests WHERE id = ?').bind(iid).first());
+    if (!open) return c.json({ interest }, 201);
+    track(c, u.id, 'deal started', { relationship_id: rid, offer_id: id, side: 'marketer', open: true });
+    return c.json({ interest, relationship: relOut(await DB(c).prepare('SELECT * FROM relationships WHERE id = ?').bind(rid).first()) }, 201);
   });
 
   // the seller's inbox for one offer: interests with who asked and their accounts

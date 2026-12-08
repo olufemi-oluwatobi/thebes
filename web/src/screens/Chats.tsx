@@ -3,7 +3,7 @@ import { Stars } from '../ui/creator';
 import { api } from '../lib/api';
 import { useStore, offerOf, prodOf } from '../lib/store';
 import { go } from '../lib/router';
-import { TYPES, SYM, money, ago, clock, platName, PAY } from '../lib/data';
+import { TYPES, SYM, money, ago, clock, platName, PAY, programName } from '../lib/data';
 import { Ic, IconButton, Button, Avatar, Status, Tabs, Rows, Field, Input, Textarea, Select, Sheet, ProductArt, Verified, Empty, Spinner as Spin, cx } from '../ui/index';
 import { SOC } from '../ui/creator';
 import type { Deal, Delivery, Offer, ProductLite, State, Tracking } from '../lib/types';
@@ -100,7 +100,7 @@ function Panel({ d }: { d: Deal }) {
       <button onClick={() => go('offer/' + o.id)} className="flex items-center gap-3 rounded-2xl text-left transition hover:opacity-80"><ProductArt p={p} fit={0.55} className="h-14 w-14 shrink-0 rounded-2xl" /><div className="min-w-0 flex-1"><div className="line-clamp-2 font-semibold leading-5">{o.title}</div><div className="mt-1 text-caption text-ink-soft">{T.name} · {T.reward(d.terms, cur)}</div></div><Ic.Chev width="18" height="18" className="text-ink-faint" /></button>
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-[20px] border border-cream-200 bg-paper p-4"><div className="text-caption text-ink-soft">{seller ? 'Paid out' : 'Earned'}</div><div className="tnum mt-1 font-display text-[26px] leading-none">{money(earned, cur)}</div></div>
-        <div className="rounded-[20px] border border-cream-200 bg-paper p-4"><div className="text-caption text-ink-soft">{job ? 'Left in this job' : 'Budget left'}</div><div className="tnum mt-1 font-display text-[26px] leading-none">{job ? money(Math.max(0, job - earned), cur) : left == null ? 'Open' : money(left, cur)}</div></div>
+        <div className="rounded-[20px] border border-cream-200 bg-paper p-4"><div className="text-caption text-ink-soft">{o.type === 'open' ? 'Paid by' : job ? 'Left in this job' : 'Budget left'}</div><div className="tnum mt-1 font-display text-[26px] leading-none">{o.type === 'open' ? programName(String(d.terms.program || '')) : job ? money(Math.max(0, job - earned), cur) : left == null ? 'Open' : money(left, cur)}</div></div>
       </div>
       <Tabs value={tab} onChange={setTab} items={[['dels', 'Proof', seller ? pend : 0], ['overview', 'Overview'], ['terms', 'Terms']]} />
       {tab === 'overview' && <Rows rows={[['Status', <Status key="s" s={d.status} />], ['Reward', T.reward(d.terms, cur) + ' ' + T.sub(d.terms, cur).split(' · ')[0]], ['Max you can earn', cap ? money(cap, cur) : 'No limit'], cap ? ['Progress', <span key="p" className="inline-block w-24"><Bar pct={earned / cap * 100} /></span>] : null, ['Started', d.since]]} />}
@@ -108,11 +108,11 @@ function Panel({ d }: { d: Deal }) {
       {tab === 'dels' && (<div className="flex flex-col gap-4">
         <WhatCounts type={o.type} seller={seller} />
         <TrackBox d={d} cur={cur} seller={seller} />
-        {!seller && d.status === 'active' && <ReportBox d={d} />}
-        {!dels ? <Spinner /> : dels.length === 0 ? <Empty icon={<Ic.Box />} title="Nothing yet" text={seller ? 'Posts, screenshots and videos the creator sends show up here for you to check.' : 'Send your first post above.'} /> :
+        {!seller && d.status === 'active' && o.type !== 'open' && <ReportBox d={d} />}
+        {o.type === 'open' ? null : !dels ? <Spinner /> : dels.length === 0 ? <Empty icon={<Ic.Box />} title="Nothing yet" text={seller ? 'Posts, screenshots and videos the creator sends show up here for you to check.' : 'Send your first post above.'} /> :
           <ul className="flex flex-col gap-3">{dels.map((x) => <Evidence key={x.id} x={x} cur={cur} seller={seller} onOpen={() => setVid(x)}
             onReview={() => { setVer(x); setAmt(x.autoAmount ? (x.autoAmount / 100).toFixed(2) : o.terms?.fee_cents ? (Number(o.terms.fee_cents) / 100).toFixed(2) : ''); setNote(''); }} />)}</ul>}
-        <p className="text-caption text-ink-soft">{PAY[o.type] === 'fixed' ? (seller ? 'If you do nothing, each one is paid 24 hours after it arrives. Flag anything that is wrong before then.' : 'Each one is paid 24 hours after you send it, unless the seller flags it.')
+        <p className="text-caption text-ink-soft">{o.type === 'open' ? 'Sales and commission live in your ' + programName(String(d.terms.program || '')) + ' affiliate dashboard. Gorilla Squad counts the clicks on your link.' : PAY[o.type] === 'fixed' ? (seller ? 'If you do nothing, each one is paid 24 hours after it arrives. Flag anything that is wrong before then.' : 'Each one is paid 24 hours after you send it, unless the seller flags it.')
           : PAY[o.type] === 'performance' ? 'Paid from what the link and the store recorded, out of the money held for this job.' : seller ? 'Nothing is paid until you verify it. Verified amounts come out of the money held for this job.' : 'The seller checks each one before it earns anything.'}</p>
       </div>)}
       {tab === 'terms' && (<div className="flex flex-col gap-4">
@@ -182,6 +182,7 @@ const COUNTS: Record<string, [string, string, string]> = {
   review: ['A review, fixed price', 'Post your honest review and send the link or the video. It is paid 24 hours after you send it, unless the seller flags it.', 'They send the link or the video. It is paid automatically 24 hours later unless you flag it.'],
   attention: ['Posts', 'Post about it, then send the link.', 'They post about it and send the link. You check it.'], commission: ['Orders', 'Share your link, then send how many orders came from it.', 'They send how many orders came from their link. You check it.'],
   introduction: ['An introduction', 'Introduce a buyer, then send who and when.', 'They send who they introduced and when. You check it.'],
+  open: ['A sale on the program', 'Add your own affiliate link below, then share your Gorilla Squad link. The program records the sale and pays you directly.', 'The program records each sale and pays the creator directly. Nothing is paid through Gorilla Squad.'],
 };
 function WhatCounts({ type, seller }: { type: string; seller: boolean }) {
   const [h, mine, theirs] = COUNTS[type] || COUNTS.traffic!;
@@ -204,8 +205,8 @@ function TrackBox({ d, cur, seller }: { d: Deal; cur: string; seller: boolean })
         <div className="text-ink-soft">{t.due.n && t.due.next ? 'The next one is paid ' + until(t.due.next) + (seller ? ' unless you flag it.' : '.') : seller ? 'Proof is paid 24 hours after it arrives, unless you flag it.' : 'Send proof when it goes up. It is paid 24 hours later.'}</div></div>
     </div>
   );
-  if (t.pay !== 'performance') return null;
-  const isSales = t.type === 'sales';
+  if (t.pay !== 'performance' && t.pay !== 'external') return null;
+  const isSales = t.type === 'sales', open = t.pay === 'external', program = String(t.terms.program || ''), canSet = seller || (open && t.side === 'marketer');
   const tiles: [ReactNode, string][] = isSales
     ? [[t.sales.orders, 'sales recorded'], [t.sales.waiting, 'waiting to clear'], [t.sales.refunded + t.sales.flagged, 'refunded or held']]
     : [[t.clicks.real, 'real clicks'], [t.clicks.today, 'in the last day'], [t.clicks.bots, 'robots ignored']];
@@ -213,14 +214,15 @@ function TrackBox({ d, cur, seller }: { d: Deal; cur: string; seller: boolean })
     <div className="flex flex-col gap-3 rounded-[20px] border border-cream-200 bg-paper p-4">
       <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-bold uppercase tracking-[1.5px] text-ink-faint">{seller ? 'Their link' : 'Your link'}</span>{t.link.is_blocked && <Status s="paused" />}</div>
       <button onClick={copy} className="flex h-12 items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-3 text-left"><Ic.Visit width="16" height="16" className="shrink-0 text-army" /><span className="min-w-0 flex-1 [overflow-wrap:anywhere] font-mono text-[13px]">{t.link.url.replace(/^https?:\/\//, '')}</span><span className="text-caption font-bold text-army">Copy</span></button>
-      <div className="text-caption text-ink-soft">Sends people to <span className="break-all text-ink">{(t.link.destination || t.link.default_destination || 'the offer page').replace(/^https?:\/\//, '')}</span>{seller && <> · <button className="font-semibold text-army" onClick={() => { setDest(t.link.destination || ''); setEdit(true); }}>Change</button></>}</div>
+      {open && !t.link.destination && t.side === 'marketer' ? <div className="rounded-xl bg-[#ffd59a]/10 p-3 text-small text-[#ffd59a]">Your link sends people to the product without your affiliate code, so the sale would not be yours. <button className="font-semibold underline" onClick={() => { setDest(''); setEdit(true); }}>Add your {programName(program)} affiliate link</button></div>
+        : <div className="text-caption text-ink-soft">Sends people to <span className="break-all text-ink">{(t.link.destination || t.link.default_destination || 'the offer page').replace(/^https?:\/\//, '')}</span>{canSet && <> · <button className="font-semibold text-army" onClick={() => { setDest(t.link.destination || ''); setEdit(true); }}>Change</button></>}</div>}
       <dl className="grid grid-cols-3 gap-2">{tiles.map(([v, l]) => <div key={l} className="rounded-xl bg-cream-100 p-3"><dd className="tnum font-display text-[24px] leading-none">{v}</dd><dt className="mt-1 text-[11px] leading-tight text-ink-soft">{l}</dt></div>)}</dl>
       {isSales && t.sales.recent.length > 0 && <ul className="flex flex-col gap-1 text-caption">{t.sales.recent.slice(0, 4).map(x => <li key={x.id} className="flex items-center justify-between gap-2"><span className="text-ink-soft">{x.source === 'gumroad' ? 'Gumroad' : 'Amazon report'} · {ago(x.created_at)}{x.orders > 1 ? ' · ' + x.orders + ' orders' : ''}</span>
         <span className={x.is_refunded || x.is_flagged ? 'text-[#ff8a8a]' : x.settled_delivery_id ? 'text-army' : 'text-[#ffd59a]'}>{x.is_refunded ? 'Refunded' : x.is_flagged ? 'Held: ' + (x.flag_reason || 'flagged') : x.settled_delivery_id ? 'Paid' : 'Clearing'} · {money(x.amount_cents, x.currency)}</span></li>)}</ul>}
       {seller && isSales && <Button size="sm" tone="secondary" onClick={() => setSale(true)}>Add orders from your Amazon report</Button>}
-      <Sheet open={edit} onClose={() => setEdit(false)} title="Where the link goes" sub="For Amazon, paste the Attribution link you made for this creator. Leave it empty to use the product's own link."
+      <Sheet open={edit} onClose={() => setEdit(false)} title={open ? 'Your ' + programName(program) + ' affiliate link' : 'Where the link goes'} sub={open ? 'Copy your own affiliate link for this product from your ' + programName(program) + ' affiliate dashboard and paste it here.' : "For Amazon, paste the Attribution link you made for this creator. Leave it empty to use the product's own link."}
         footer={<Button size="lg" block onClick={async () => { if (await a.setDestination(d.id, dest.trim())) { setEdit(false); setN(n + 1); } }}>Save</Button>}>
-        <Field label="Send people to"><Input placeholder={t.link.default_destination || 'https://'} value={dest} onChange={e => setDest(e.target.value)} /></Field>
+        <Field label={open ? 'Your affiliate link' : 'Send people to'}><Input placeholder={open ? 'https://' : t.link.default_destination || 'https://'} value={dest} onChange={e => setDest(e.target.value)} /></Field>
       </Sheet>
       <Sheet open={sale} onClose={() => setSale(false)} title="Add Amazon orders" sub="From your Amazon Attribution report, for this creator's link only."
         footer={<Button size="lg" block disabled={!(+orders >= 1)} onClick={async () => { if (await a.reportSales(d.id, Math.round(+orders), Math.round((+amount || 0) * 100), period.trim())) { setSale(false); setOrders(''); setAmount(''); setPeriod(''); setN(n + 1); } }}>Add orders</Button>}>

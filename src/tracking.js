@@ -13,7 +13,9 @@ export const CHECK_AFTER = DAY;            // a fixed-price proof is paid this l
 export const SALE_HOLD = 7 * DAY;          // a store sale is paid once a refund is no longer likely
 export const FIXED = new Set(['story', 'post', 'review']);
 export const PERFORMANCE = new Set(['traffic', 'sales']);
-export const payKind = (slug) => (FIXED.has(slug) ? 'fixed' : PERFORMANCE.has(slug) ? 'performance' : 'checked');
+// an open affiliate program's sales are paid by the source platform, never by us
+export const OPEN_HOSTS = { gumroad: /(^|\.)gumroad\.com$|(^|\.)gum\.co$/, selar: /(^|\.)selar\.(com|co)$/ };
+export const payKind = (slug) => (FIXED.has(slug) ? 'fixed' : PERFORMANCE.has(slug) ? 'performance' : slug === 'open' ? 'external' : 'checked');
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -120,7 +122,7 @@ export async function trackSweep(DB, { t = Date.now(), rid = null, force = false
 }
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
-export function trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError }) {
+export function trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError, track = () => {} }) {
   const DB = (c) => c.env.DB;
   const no = (status, msg, code) => { throw new HttpError(status, msg, code); };
   const body = async (c) => { const b = await c.req.json().catch(() => null); return b && typeof b === 'object' ? b : {}; };
@@ -160,8 +162,8 @@ export function trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError }
 
   // the creator's link: count the visit, then send them on. Robots and link previews are recorded but never counted.
   app.get('/s/:code', async (c) => {
-    const l = await DB(c).prepare(`SELECT l.*, r.status r_status, p.url product_url FROM track_links l JOIN relationships r ON r.id = l.relationship_id
-      JOIN offers o ON o.id = l.offer_id JOIN products p ON p.id = o.product_id WHERE l.code = ?`).bind(c.req.param('code')).first();
+    const l = await DB(c).prepare(`SELECT l.*, r.status r_status, p.url product_url, ot.slug type FROM track_links l JOIN relationships r ON r.id = l.relationship_id
+      JOIN offers o ON o.id = l.offer_id JOIN offer_types ot ON ot.id = o.offer_type_id JOIN products p ON p.id = o.product_id WHERE l.code = ?`).bind(c.req.param('code')).first();
     if (!l) return c.redirect('/', 302);
     const t = now(), ua = c.req.header('user-agent') || '', ip = c.req.header('cf-connecting-ip') || (c.req.header('x-forwarded-for') || '').split(',')[0].trim();
     const bot = !ua || BOT.test(ua) ? 1 : 0;
@@ -171,6 +173,8 @@ export function trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError }
     let ref = null; try { ref = new URL(c.req.header('referer') || '').host || null; } catch { /* no referer */ }
     await DB(c).prepare('INSERT INTO track_clicks (id, link_id, ip_hash, country, referer_host, is_unique, is_bot, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(uid('tc'), l.id, hash, c.req.raw.cf?.country || null, ref, counted && !seen ? 1 : 0, bot, t).run();
+    // one event per real visitor a day, with no person behind it (the visitor is anonymous)
+    if (counted && !seen) track(c, 'visitor:' + hash.slice(0, 24), 'link clicked', { offer_id: l.offer_id, link: l.code, type: l.type, has_destination: !!l.destination, referer_host: ref, $process_person_profile: false });
     let to = l.destination || l.product_url || `${origin(c)}/app/#offer/${l.offer_id}`;
     try { const u = new URL(to); u.searchParams.set('gs', l.code); to = u.toString(); } catch { /* keep as is */ }
     return c.redirect(to, 302);
@@ -193,9 +197,16 @@ export function trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError }
   // the seller can point this creator's link somewhere else, e.g. their Amazon Attribution link for this creator
   app.put('/api/squad/relationships/:id/tracking', async (c) => {
     const { r, side } = await party(c, c.req.param('id')), b = await body(c);
-    if (side === 'marketer') no(403, 'only the seller sets where the link goes', 'forbidden');
+    // on an open program it is the marketer who sets it: their own affiliate link on the program's site
+    const open = r.type === 'open';
+    if (side === 'marketer' && !open) no(403, 'only the seller sets where the link goes', 'forbidden');
     let dest = b.destination ? String(b.destination).trim() : null;
     if (dest) { try { const u = new URL(dest); if (!/^https?:$/.test(u.protocol)) throw 0; dest = u.toString(); } catch { no(400, 'the link must start with https://', 'invalid'); } }
+    if (dest && open) {
+      const program = (json(r.terms_snapshot, {}).terms || {}).program, host = new URL(dest).hostname.toLowerCase();
+      const ok = OPEN_HOSTS[program]?.test(host);
+      if (!ok) no(400, `paste your own affiliate link from ${program === 'selar' ? 'Selar' : 'Gumroad'}`, 'invalid');
+    }
     const l = await linkFor(c, r);
     await DB(c).prepare('UPDATE track_links SET destination = ?, updated_at = ? WHERE id = ?').bind(dest, now(), l.id).run();
     return c.json({ ok: true });

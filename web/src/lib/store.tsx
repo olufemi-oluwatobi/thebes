@@ -198,6 +198,17 @@ function buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProduct
       patch((s) => { s.applyTo = o.id; });
     },
     closeApply: () => patch((s) => { s.applyTo = null; }),
+    // an open affiliate program: no review, the deal starts at once and the marketer adds their own affiliate link to it
+    async joinOpen(o: Offer) {
+      if (needIn('Sign in to get your link')) return;
+      if (!me?.marketer) return patch((s) => { s.setup = 'marketer'; });
+      const r = await run(() => api<{ interest: ApiInterest; relationship?: ApiRelationship }>(`/squad/offers/${o.id}/interests`, { method: 'POST', body: {} }));
+      if (!r) return;
+      putOffers([{ id: o.id, myInterest: { ...r.interest, relId: r.relationship?.id || null }, myRel: r.relationship ? { id: r.relationship.id } : null }]);
+      patch((s) => { s.deals = null; });
+      toast('You are in. Add your affiliate link to the deal.');
+      if (r.relationship) location.hash = 'chats/' + r.relationship.id;
+    },
     async sendApply(o: Offer, message: string, social_id: string) {
       const r = await run(() => api<{ interest: ApiInterest }>(`/squad/offers/${o.id}/interests`, { method: 'POST', body: { message: message || undefined, social_id: social_id || undefined } }));
       if (!r) return false;
