@@ -52,7 +52,7 @@ export default function Feed() {
         </header>
 
         <h1 className="mb-5 mt-4 font-display text-[44px] uppercase leading-[.92] lg:mt-12 lg:text-[64px]">
-          Pick it.<br />Share it.<br /><span className="foil-text">Get paid.</span>
+          Grow it.<br /><span className="foil-text">Get paid.</span>
           <span className="mt-2 block font-italic text-[24px] normal-case italic leading-tight text-ink-soft lg:text-[30px]">sellers pay for real results.</span>
         </h1>
 
