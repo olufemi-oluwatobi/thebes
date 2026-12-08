@@ -28,11 +28,7 @@ INSERT INTO listing_credits (id, user_id, delta, reason, created_at)
   FROM sellers s WHERE NOT EXISTS (SELECT 1 FROM offers o JOIN products p ON p.id = o.product_id WHERE p.seller_id = s.id AND o.status <> 'draft')
   GROUP BY s.user_id;
 
--- top-ups paid by card, bank transfer or mobile money through Bachs. Bank transfers an admin confirms keep provider NULL.
-ALTER TABLE topups ADD COLUMN provider TEXT;
-ALTER TABLE topups ADD COLUMN provider_ref TEXT;
-ALTER TABLE topups ADD COLUMN checkout_url TEXT;
-CREATE INDEX topups_provider_ref ON topups(provider_ref);
+-- top-ups through Bachs use topups.provider / provider_ref / checkout_url from 0017_bachs. Bank transfers an admin confirms keep provider NULL.
 
 -- payouts go out in batches: an admin gathers the waiting withdrawals of one currency, sends them, then marks the batch paid
 CREATE TABLE payout_batches (
