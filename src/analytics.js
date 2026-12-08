@@ -7,7 +7,9 @@ const hostOf = (env) => (env.POSTHOG_HOST || 'https://us.i.posthog.com').replace
 const assetsOf = (env) => hostOf(env).replace(/^https:\/\/(us|eu)\.i\.posthog\.com$/, 'https://$1-assets.i.posthog.com');
 const uiOf = (env) => hostOf(env).replace(/^https:\/\/(us|eu)\.i\.posthog\.com$/, 'https://$1.posthog.com');
 
-export const analyticsConfig = (env) => (env.POSTHOG_KEY ? { key: env.POSTHOG_KEY, api_host: '/ingest', ui_host: uiOf(env) } : null);
+// one PostHog project serves Gorilla Squad and Vana's Bay: every event says which product it came from
+export const PRODUCT = 'gorilla-squad';
+export const analyticsConfig = (env) => (env.POSTHOG_KEY ? { key: env.POSTHOG_KEY, api_host: '/ingest', ui_host: uiOf(env), product: PRODUCT } : null);
 
 /** one server event; never throws, never holds up the request */
 export function track(c, distinctId, event, properties = {}) {
@@ -15,7 +17,7 @@ export function track(c, distinctId, event, properties = {}) {
   if (!env.POSTHOG_KEY || !distinctId) return;
   const send = fetch(hostOf(env) + '/i/v0/e/', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ api_key: env.POSTHOG_KEY, event, distinct_id: distinctId, timestamp: new Date().toISOString(), properties: { $lib: 'gorilla-squad-worker', source: 'server', ...properties } }),
+    body: JSON.stringify({ api_key: env.POSTHOG_KEY, event, distinct_id: distinctId, timestamp: new Date().toISOString(), properties: { $lib: 'gorilla-squad-worker', source: 'server', product: PRODUCT, ...properties } }),
   }).catch(() => {});
   try { c.executionCtx.waitUntil(send); } catch { /* tests, scheduled jobs: fire and forget */ }
 }

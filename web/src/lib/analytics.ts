@@ -9,7 +9,7 @@ const queue: (() => void)[] = [];
 
 export function startAnalytics() {
   return (starting ??= (async () => {
-    const cfg = (await api<{ analytics: { key: string; api_host: string; ui_host: string } | null }>('/auth/config').catch(() => null))?.analytics;
+    const cfg = (await api<{ analytics: { key: string; api_host: string; ui_host: string; product?: string } | null }>('/auth/config').catch(() => null))?.analytics;
     if (!cfg) return null;
     const { default: posthog } = await import('posthog-js');
     posthog.init(cfg.key, {
@@ -20,6 +20,7 @@ export function startAnalytics() {
       session_recording: { maskAllInputs: true, maskTextSelector: '[data-private]' },
       persistence: 'localStorage+cookie',
     });
+    posthog.register({ product: cfg.product || 'gorilla-squad' }); // the PostHog project is shared with Vana's Bay
     ph = posthog;
     const view = () => {
       const screen = (location.hash.slice(1) || 'feed').split('/')[0];
