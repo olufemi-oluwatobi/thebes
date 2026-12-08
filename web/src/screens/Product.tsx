@@ -5,6 +5,7 @@ import { TYPES, kindOf } from '../lib/data';
 import { factsOf } from '../ui/wizard';
 import { Page, Card, Rows, Button, Status, Chip, Sheet, Avatar, Verified, Ic, Empty } from '../ui/index';
 import { Gallery, Steps, Player } from '../ui/parts';
+import SellHere from './SellHere';
 
 export default function Product({ id }: { id: string }) {
   const { S, a } = useStore();
@@ -15,7 +16,7 @@ export default function Product({ id }: { id: string }) {
   if (p.missing) return <Page crumb="Back" onBack={() => back('me')}><Empty icon={<Ic.Box />} title="This product isn't available" text="It may have been removed." /></Page>;
   const offers = (S.prodOffers?.[id] || []).map(x => S.offers[x]).filter(Boolean), own = p.owner;
   const co = p.company?.name || p.name;
-  const visit = () => { if (p.url) window.open(p.url, '_blank', 'noopener'); };
+  const visit = () => { if (p.hosted) go('p/' + p.id); else if (p.url) window.open(p.url, '_blank', 'noopener'); };
   const post = <Button size="lg" block onClick={() => go('plus/' + p.id)}><Ic.Plus width="18" height="18" />Create a listing</Button>;
   return (
     <Page crumb={own ? 'Profile' : 'Back'} onBack={() => back('me')} bar={own ? post : p.url && <Button tone="secondary" size="lg" block onClick={visit}><Ic.Visit width="18" height="18" />Visit website</Button>}>
@@ -23,6 +24,7 @@ export default function Product({ id }: { id: string }) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6">
           <Gallery p={p} onDemo={() => setDemo(true)} />
+          {own && <SellHere pid={p.id} kind={p.kind} />}
           {own && <Steps title="What marketers see" sub="Everything here shows on the feed card and offer page." steps={[['Cover image', 'The first image is the feed card.'], ['Gallery and demo', 'Extra images and a video show it working.'], ['Creator videos', 'Marketers add reviews once a deal is live.']]} />}
         </div>
         <aside className="flex flex-col gap-6 lg:sticky lg:top-0 lg:self-start">

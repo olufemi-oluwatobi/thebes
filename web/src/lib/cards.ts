@@ -84,6 +84,7 @@ export function makerOf(o: Pick<Offer, 'co'>, p: ProductLite): { name: string; h
 }
 /** the product's own price, when it has one */
 export function priceOf(p: ProductLite): string | null {
+  if (p.hosted && p.priceCents != null) return p.priceCents === 0 ? 'Free' : money(p.priceCents, p.cur || 'USD');
   const d = (p.details || {}) as Record<string, unknown>, n = Number(d.price);
   return d.price != null && d.price !== '' && n > 0 ? money(Math.round(n * 100), String(d.currency || 'USD')) : null;
 }

@@ -5,6 +5,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import WORDS_TXT from '../vendor/godtongue/web/games/words5.txt';
 import { squadRoutes } from './squad-routes.js';
 import { trackingRoutes, trackSweep } from './tracking.js';
+import { shopRoutes, releaseOrders } from './shop-routes.js';
 import { clerkConfig, verifyClerkToken } from './clerk-auth.js';
 import { analyticsConfig, analyticsProxy, track } from './analytics.js';
 
@@ -863,11 +864,12 @@ app.post('/api/admin/reports/:id', async (c) => {
 // tracking first: its admin paths would otherwise be taken by the generic /api/admin/squad/:kind routes
 // creator links (/s/<code>), store sales, and the timer that pays what is due (see src/tracking.js)
 trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError, track });
-squadRoutes(app, { needUser, needAdmin, fail, uid, now, json, HttpError, track });
+const shop = shopRoutes(app, { needUser, uid, now, HttpError, track });
+squadRoutes(app, { needUser, needAdmin, fail, uid, now, json, HttpError, track, orderEvent: shop.orderEvent });
 
 app.all('/api/*', (c) => fail(c, 404, 'no such endpoint'));
 
 export default {
   fetch: app.fetch,
-  scheduled: (event, env, ctx) => ctx.waitUntil(Promise.all([closeDue(env), trackSweep(env.DB, { uid })])),
+  scheduled: (event, env, ctx) => ctx.waitUntil(Promise.all([closeDue(env), trackSweep(env.DB, { uid }), releaseOrders(env.DB, uid)])),
 };

@@ -162,7 +162,7 @@ export function trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError, 
 
   // the creator's link: count the visit, then send them on. Robots and link previews are recorded but never counted.
   app.get('/s/:code', async (c) => {
-    const l = await DB(c).prepare(`SELECT l.*, r.status r_status, p.url product_url, ot.slug type FROM track_links l JOIN relationships r ON r.id = l.relationship_id
+    const l = await DB(c).prepare(`SELECT l.*, r.status r_status, p.url product_url, p.id product_id, p.hosted, ot.slug type FROM track_links l JOIN relationships r ON r.id = l.relationship_id
       JOIN offers o ON o.id = l.offer_id JOIN offer_types ot ON ot.id = o.offer_type_id JOIN products p ON p.id = o.product_id WHERE l.code = ?`).bind(c.req.param('code')).first();
     if (!l) return c.redirect('/', 302);
     const t = now(), ua = c.req.header('user-agent') || '', ip = c.req.header('cf-connecting-ip') || (c.req.header('x-forwarded-for') || '').split(',')[0].trim();
@@ -175,6 +175,12 @@ export function trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError, 
       .bind(uid('tc'), l.id, hash, c.req.raw.cf?.country || null, ref, counted && !seen ? 1 : 0, bot, t).run();
     // one event per real visitor a day, with no person behind it (the visitor is anonymous)
     if (counted && !seen) track(c, 'visitor:' + hash.slice(0, 24), 'link clicked', { offer_id: l.offer_id, link: l.code, type: l.type, has_destination: !!l.destination, referer_host: ref, $process_person_profile: false });
+    // a product we sell ourselves: its own page, with the link remembered so the sale is credited to this marketer
+    if (l.hosted) {
+      const res = c.redirect(`${origin(c)}/app/?ref=${l.code}#p/${l.product_id}`, 302);
+      res.headers.append('set-cookie', `gs_ref=${l.code}; Max-Age=2592000; Path=/; SameSite=Lax; Secure; HttpOnly`);
+      return res;
+    }
     let to = l.destination || l.product_url || `${origin(c)}/app/#offer/${l.offer_id}`;
     try { const u = new URL(to); u.searchParams.set('gs', l.code); to = u.toString(); } catch { /* keep as is */ }
     return c.redirect(to, 302);

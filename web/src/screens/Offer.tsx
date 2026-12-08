@@ -58,7 +58,7 @@ export default function Offer({ id }: { id: string }) {
   const ints = (S.recv || []).filter(i => i.offer === o.id);
   const accepted = o.myInterest?.status === 'accepted' || !!o.myRel, deal = a.dealFor(o), mi = a.myInterest(o);
   const left = F.budget == null ? null : Math.max(0, F.budget - F.spent), full = (F.budget != null && left === 0) || o.full;
-  const visitFn = () => { if (p.url) window.open(p.url, '_blank', 'noopener'); };
+  const visitFn = () => { if (p.hosted) go('p/' + o.pid); else if (p.url) window.open(p.url, '_blank', 'noopener'); };
 
   const waitsForBudget = o.status === 'draft' && !!o.fin.budget && !o.fin.funded;
   const primary = mine ? <Button tone={o.status === 'draft' && !waitsForBudget ? 'primary' : 'secondary'} size="lg" block disabled={waitsForBudget || o.status === 'closed'} onClick={() => a.toggleOffer(o)}>{waitsForBudget ? 'Opens once paid' : o.status === 'draft' ? 'Publish listing' : o.status === 'open' ? 'Pause listing' : o.status === 'closed' ? 'Closed' : 'Reopen listing'}</Button>
@@ -83,6 +83,7 @@ export default function Offer({ id }: { id: string }) {
         <div className="flex min-w-0 flex-col gap-6">
           <div className="mx-auto w-full max-w-[360px]">
             <ProductArt p={p} className="block aspect-square w-full overflow-hidden rounded-[22px] border border-cream-200 bg-cream-100" />
+            {p.hosted && <Button tone="secondary" block className="mt-3" onClick={() => go('p/' + o.pid)}>See the product</Button>}
             {p.videoUrl && <Button tone="secondary" block className="mt-3" onClick={() => setDemo(true)}><Ic.Play width="14" height="14" />Watch the demo</Button>}
           </div>
           <Card title={mine ? 'Your brief' : 'The brief'} sub={mine ? 'What creators are asked to do.' : 'What the seller wants you to do.'}>

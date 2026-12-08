@@ -10,6 +10,8 @@ import Chats from './screens/Chats';
 import Create from './screens/Create';
 import Profile from './screens/Profile';
 import Product from './screens/Product';
+import ProductPage from './screens/ProductPage';
+import Library from './screens/Library';
 import Applicant from './screens/Applicant';
 import CreatorPage from './screens/CreatorPage';
 import Wallet from './screens/Wallet';
@@ -20,7 +22,7 @@ import type { Role } from './lib/types';
 
 type TabKey = 'feed' | 'deals' | 'plus' | 'wallet' | 'me';
 const TABS: [TabKey, string, Icon][] = [['feed', 'Feed', Ic.Feed], ['deals', 'Deals', Ic.Tag], ['plus', 'Create', Ic.Plus], ['wallet', 'Wallet', Ic.Wallet], ['me', 'Profile', Ic.Me]];
-const tabOf = (n: string) => ({ offer: 'feed', deal: 'deals', chats: 'deals', product: 'me', signin: 'feed', topup: 'wallet', '': 'feed' } as Record<string, string>)[n] ?? n;
+const tabOf = (n: string) => ({ offer: 'feed', p: 'feed', library: 'me', deal: 'deals', chats: 'deals', product: 'me', signin: 'feed', topup: 'wallet', '': 'feed' } as Record<string, string>)[n] ?? n;
 
 // #signin/<route> signs in, then lands on <route> (links from the home page use this).
 // Someone who has already signed up goes to their profile instead.
@@ -42,6 +44,8 @@ export default function App() {
   let view;
   if (r.n === 'offer') view = <Offer key={r.a} id={r.a} />;
   else if (r.n === 'product') view = <Product key={r.a} id={r.a} />;
+  else if (r.n === 'p') view = <ProductPage key={r.a.split('/')[0]} arg={r.a} />;
+  else if (r.n === 'library') view = <Library />;
   else if (r.n === 'plus') view = <Create key={r.a} pid={r.a} />;
   else if (r.n === 'deals' || r.n === 'chats' || r.n === 'deal') view = <Chats id={r.a} />;   // old chat links open the deal
   else if (r.n === 'me') view = <Profile />;

@@ -23,7 +23,7 @@ const DEF: Record<GoalKey, { terms: Record<string, string>; job: string; platfor
   review: { terms: { fee: '50' }, job: '50', platforms: ['youtube', 'tiktok', 'instagram'], minf: 1000, delivery: 'video' },
 };
 // the listing's title: the seller asking, in plain words, with what it pays ("Help me sell my book for 10%")
-const NOUN: Record<string, string> = { ebook: 'book', course: 'course', software: 'app', physical: 'product', newsletter: 'newsletter', playlist: 'playlist', service: 'service' };
+const NOUN: Record<string, string> = { ebook: 'book', course: 'course', software: 'app', physical: 'product', newsletter: 'newsletter', playlist: 'playlist', service: 'service', audio: 'music', video: 'video', youtube: 'video', template: 'template', community: 'community' };
 const nounOf = (p: Pick<Product, 'kind'>) => NOUN[p.kind || ''] || 'product';
 const TITLE: Record<GoalKey, (n: string, t: Terms, cur: string) => string> = {
   traffic: (n, t, c) => 'Send people to my ' + n + (+t.rate_cents ? ' for ' + money(+t.rate_cents, c) + ' a click' : ''),
@@ -61,6 +61,8 @@ export default function NewListing({ pid }: { pid?: string }) {
   const p = L.pid ? prodOf(S, L.pid) : null, products = (S.myProductIds || []).map(id => prodOf(S, id)).filter((x): x is Product => !!x);
   const steps = pid ? ['Goal', 'Reward', 'Creators', 'Brief', 'Review'] : ['Product', 'Goal', 'Reward', 'Creators', 'Brief', 'Review'];
   const st = L.step, idx = pid ? st - 1 : st, T = L.type ? TYPES[L.type] : null, t = L.type ? termsOf(L) : null;
+    // a sale of a product we sell ourselves pays the commission out of the sale: nothing is held from the seller
+    const paidBySale = L.type === 'sales' && !!p?.hosted;
     const job = cents(L.job || (L.type ? DEF[L.type].job : 0)), jobFee = Math.round(job * FEE / 10000), wal = S.wallet?.balance?.[L.cur] ?? null;
   // what going live costs: a free listing if there's one left, else the flat price in this currency from the wallet
   const allow = S.me?.listing, freeLeft = allow?.free_left ?? 0, price = allow?.prices?.[L.cur] ?? allow?.prices?.USD ?? 0, priceCur = allow?.prices?.[L.cur] != null ? L.cur : 'USD';
@@ -84,12 +86,12 @@ export default function NewListing({ pid }: { pid?: string }) {
       if (L.type === 'sales' && tv('mode') === 'fixed' && !(+tv('amount') >= 0.01)) return 'Enter what each sale pays';
       if (L.type === 'traffic' || L.type === 'newsletter' && !(+tv('rate') >= 0.01)) return 'The rate must be at least ' + SYM[L.cur].trim() + '0.01';
       if (L.type && FIXED_GOALS.includes(L.type) && !(+tv('fee') >= 1)) return 'The fee must be at least ' + SYM[L.cur].trim() + '1';
-      if (!(job >= 100)) return 'The budget per creator is at least ' + SYM[L.cur].trim() + '1';
+      if (!paidBySale && !(job >= 100)) return 'The budget per creator is at least ' + SYM[L.cur].trim() + '1';
     }
     if (st === 5 && L.title.trim() && L.title.trim().length < 3) return 'The name needs at least 3 characters';
     return null;
   };
-  const publish = async () => { if (!p || !L.type || !t) return; setBusy(true); const id = await a.addOffer({ ...L, type: L.type, title: L.title.trim() || titleOf(L, p), terms: t, budget: null, cap: null, job }, p); setBusy(false); if (id && id !== 'draft') go('offer/' + id); };
+  const publish = async () => { if (!p || !L.type || !t) return; setBusy(true); const id = await a.addOffer({ ...L, type: L.type, title: L.title.trim() || titleOf(L, p), terms: t, budget: null, cap: null, job: paidBySale ? null : job }, p); setBusy(false); if (id && id !== 'draft') go('offer/' + id); };
   const next = () => {
     const err = valid(); if (err) return a.toast(err);
     if (st < 6) return set({ step: st + 1 });
@@ -137,13 +139,13 @@ export default function NewListing({ pid }: { pid?: string }) {
               </div>}
               {(L.type === 'traffic' || L.type === 'sales') && <p className="mt-4 flex gap-2 text-small text-ink-soft"><Ic.Visit width="16" height="16" className="mt-0.5 shrink-0 text-army" />{L.type === 'traffic' ? 'Tracked. Each creator gets their own link; we count real, unique clicks and pay them daily.' : 'Tracked. Each creator gets their own link, and every sale through it is counted.'}</p>}
             </Card>
-            <Card title="Budget per creator" sub="Held from your wallet when you take someone on. Paid to them when the job is done, or returned if it's cancelled.">
+            {!paidBySale && <Card title="Budget per creator" sub="Held from your wallet when you take someone on. Paid to them when the job is done, or returned if it's cancelled.">
               <Field label="Each creator gets up to"><Input type="number" min="1" step="1" pre={SYM[L.cur].trim()} value={L.job || DEF[L.type].job} onChange={e => set({ job: e.target.value })} /></Field>
               {job > 0 && <div className="mt-4 rounded-2xl bg-cream-100 p-4"><Rows rows={[['Budget per creator', money(job, L.cur)], ...(jobFee ? [['Fee (' + FEE / 100 + '%)', money(jobFee, L.cur)] as [string, string]] : []), ['Held per creator', <b key="h">{money(job + jobFee, L.cur)}</b>]]} />
                 {unitCents(t) > 0 && !t.percent && <p className="mt-3 text-small text-army">That's about {Math.max(1, Math.floor(job / unitCents(t))).toLocaleString()} {UNIT[L.type] === 'story' ? (Math.floor(job / unitCents(t)) === 1 ? 'story' : 'stories') : UNIT[L.type] + (Math.floor(job / unitCents(t)) === 1 ? '' : 's')} per creator.</p>}
                 {wal != null && <p className={cx('mt-2 text-small', wal >= job + jobFee ? 'text-ink-soft' : 'text-[#ffd59a]')}>Your wallet: {money(wal, L.cur)}{wal >= job + jobFee ? ' · enough for ' + Math.floor(wal / (job + jobFee)) + ' creator' + (Math.floor(wal / (job + jobFee)) === 1 ? '' : 's') : ' · top up before you accept anyone'}</p>}
               </div>}
-            </Card>
+            </Card>}
           </>)}
           {st === 4 && (
             <Card><div className="flex flex-col gap-6">
@@ -172,7 +174,7 @@ export default function NewListing({ pid }: { pid?: string }) {
             <div className="lg:hidden"><FeedPreview L={L} p={p} thumb={thumb} /></div>
             <Card title="What you're asking" action={<button className="text-small font-semibold text-army hover:underline" onClick={() => set({ step: 2 })}>Edit</button>}><Rows rows={[['Product', p.name], ['Goal', goal?.[1]], ['Reward', T.reward(t, L.cur) + ' ' + T.sub(t, L.cur)], ['Your offer', L.title.trim() || titleOf(L, p)], L.files.length > 0 && ['Attachments', L.files.length + ' file' + (L.files.length > 1 ? 's' : '')]]} /></Card>
             <Card title="Who can apply" action={<button className="text-small font-semibold text-army hover:underline" onClick={() => set({ step: 4 })}>Edit</button>}><Rows rows={[['Platforms', L.platforms.length ? L.platforms.map(platName).join(', ') : 'Any'], ['Audience', L.minf ? L.minf.toLocaleString() + '+ followers' : 'Any size'], ['Based in', L.countries.length ? L.countries.join(', ') : 'Anywhere'], ['How many', L.max ? 'Up to ' + L.max : 'No limit'], ['Verified', [L.verifiedSocials && 'Accounts', L.verified && 'Creators'].filter(Boolean).join(' and ') || 'Not required']]} /></Card>
-            <Card title="Payment" action={<button className="text-small font-semibold text-army hover:underline" onClick={() => set({ step: 3 })}>Edit</button>}><Rows rows={[costRow, ['Budget per creator', money(job, L.cur)], ...(jobFee ? [['Fee (' + FEE / 100 + '%)', money(jobFee, L.cur)] as [string, string]] : []), ['Held when you accept someone', <b key="h">{money(job + jobFee, L.cur)}</b>], wal != null && ['Your wallet', money(wal, L.cur)]]} />{wal != null && wal < job + jobFee && <button onClick={() => { try { sessionStorage.setItem('gs_wallet_for', JSON.stringify({ offer: '', title: L.title || 'your listing', back: 'plus', need: job + jobFee, cur: L.cur })); } catch { /* */ } go('topup'); }} className="mt-3 text-small font-semibold text-army hover:underline">Top up your wallet</button>}</Card>
+            {paidBySale ? <Card title="Payment"><p className="text-small text-ink-soft">Nothing is held from you. When a buyer pays through a creator's link, their commission comes out of that sale.</p></Card> : <Card title="Payment" action={<button className="text-small font-semibold text-army hover:underline" onClick={() => set({ step: 3 })}>Edit</button>}><Rows rows={[costRow, ['Budget per creator', money(job, L.cur)], ...(jobFee ? [['Fee (' + FEE / 100 + '%)', money(jobFee, L.cur)] as [string, string]] : []), ['Held when you accept someone', <b key="h">{money(job + jobFee, L.cur)}</b>], wal != null && ['Your wallet', money(wal, L.cur)]]} />{wal != null && wal < job + jobFee && <button onClick={() => { try { sessionStorage.setItem('gs_wallet_for', JSON.stringify({ offer: '', title: L.title || 'your listing', back: 'plus', need: job + jobFee, cur: L.cur })); } catch { /* */ } go('topup'); }} className="mt-3 text-small font-semibold text-army hover:underline">Top up your wallet</button>}</Card>}
           </>)}
         </div>
         <aside className="hidden lg:block"><div className="sticky top-0">{p && st > 1 ? <FeedPreview L={L} p={p} thumb={thumb} /> : null}</div></aside>

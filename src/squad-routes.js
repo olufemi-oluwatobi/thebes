@@ -107,7 +107,7 @@ export function squadRoutes(app, h) {
       payment_due_cents: budget ? budget + fee : 0, funding_status: r.funding_status || 'unfunded', funded_cents: r.funded_cents || 0, refunded_cents: r.refunded_cents || 0,
       spent_cents: spent, remaining_cents: budget != null && spent != null ? Math.max(0, budget - spent) : null };
   };
-  const productOut = (r) => r && ({ id: r.id, seller_id: r.seller_id, company_id: r.company_id, name: r.name, description: r.description, url: r.url, details: json(r.details, {}), category: r.category || 'physical', image: r.image_key ? '/files/' + r.image_key : null, image_asset_id: r.image_asset_id, cover_media_id: r.cover_media_id || null, cover: r.cover_media_id ? mediaUrl(r.cover_media_id) : (r.image_key ? '/files/' + r.image_key : null), is_flagged: !!r.is_flagged, flag_reason: r.flag_reason, ...flags(r), created_at: r.created_at, updated_at: r.updated_at });
+  const productOut = (r) => r && ({ id: r.id, seller_id: r.seller_id, company_id: r.company_id, name: r.name, description: r.description, url: r.url, details: json(r.details, {}), category: r.category || 'physical', image: r.image_key ? '/files/' + r.image_key : null, image_asset_id: r.image_asset_id, cover_media_id: r.cover_media_id || null, cover: r.cover_media_id ? mediaUrl(r.cover_media_id) : (r.image_key ? '/files/' + r.image_key : null), is_flagged: !!r.is_flagged, flag_reason: r.flag_reason, hosted: !!r.hosted, price_cents: r.price_cents ?? null, currency: r.currency || 'USD', youtube_id: r.youtube_id || null, ...flags(r), created_at: r.created_at, updated_at: r.updated_at });
   const typeOut = (r) => r && ({ id: r.id, slug: r.slug, name: r.name, description: r.description, criteria: json(r.criteria, {}), meta: json(r.meta, {}), created_by: r.created_by, is_approved: !!r.is_approved, is_deleted: !!r.is_deleted });
   const offerOut = (r, extra = {}) => r && ({
     id: r.id, product_id: r.product_id, offer_type_id: r.offer_type_id, title: r.title, description: r.description,
@@ -1420,7 +1420,7 @@ export function squadRoutes(app, h) {
     let ev; try { ev = await pv.event(c.env, c.req.raw, raw); } catch (e) { return c.json({ error: e.message }, e.status || 400); }
     if (ev.kind === 'ignored') return c.json({ ok: true });
     const tp = await DB(c).prepare('SELECT * FROM topups WHERE id = ? OR (provider_ref IS NOT NULL AND provider_ref = ?)').bind(ev.topup_id || '', ev.ref || '').first();
-    if (!tp) return c.json({ ok: true, unknown: true });
+    if (!tp) { const o = h.orderEvent ? await h.orderEvent(c, ev) : null; return c.json({ ok: true, ...(o ? {} : { unknown: true }) }); }   // a shop order
     if (ev.kind === 'paid' && tp.status !== 'credited') await creditTopup(c, tp, null);
     if ((ev.kind === 'expired' || ev.kind === 'failed') && tp.provider) await DB(c).prepare(`UPDATE topups SET status = 'cancelled', decided_at = ? WHERE id = ? AND status = 'pending'`).bind(now(), tp.id).run();
     return c.json({ ok: true });
@@ -1428,7 +1428,8 @@ export function squadRoutes(app, h) {
   // local only: the stand-in checkout page
   app.get('/api/payments/fake/:id', async (c) => {
     if (c.env.PAYMENTS_MODE !== 'fake') no(404, 'not found', 'not_found');
-    const tp = await DB(c).prepare('SELECT * FROM topups WHERE id = ?').bind(c.req.param('id')).first();
+    let tp = await DB(c).prepare('SELECT * FROM topups WHERE id = ?').bind(c.req.param('id')).first();
+    if (!tp) { const o = await DB(c).prepare('SELECT o.*, p.name FROM orders o JOIN products p ON p.id = o.product_id WHERE o.id = ?').bind(c.req.param('id')).first(); if (o) tp = { amount_cents: o.amount_cents, currency: o.currency, reference: o.name }; }
     if (!tp) no(404, 'no such top-up', 'not_found');
     return c.html(`<!doctype html><meta name=viewport content="width=device-width"><body style="font:16px system-ui;background:#111;color:#eee;padding:24px"><h1>Test checkout</h1><p>${fmtMoney(tp.amount_cents, tp.currency)} · ${tp.reference}</p>
       <form method=post><button name=kind value=paid style="font-size:18px;padding:12px 20px">Pay</button> <button name=kind value=expired style="font-size:18px;padding:12px 20px">Cancel</button></form>`);
@@ -1437,6 +1438,7 @@ export function squadRoutes(app, h) {
     if (c.env.PAYMENTS_MODE !== 'fake') no(404, 'not found', 'not_found');
     const kind = (await c.req.parseBody()).kind === 'paid' ? 'paid' : 'expired', id = c.req.param('id');
     const tp = await DB(c).prepare('SELECT * FROM topups WHERE id = ?').bind(id).first();
+    if (!tp && h.orderEvent) { const o = await h.orderEvent(c, { kind, topup_id: id }); if (o) return c.redirect(`/app/#p/${o.product_id}${kind === 'paid' ? '/paid-' + id : ''}`); }
     if (!tp) no(404, 'no such top-up', 'not_found');
     if (kind === 'paid') await creditTopup(c, tp, null);
     else await DB(c).prepare(`UPDATE topups SET status = 'cancelled', decided_at = ? WHERE id = ? AND status = 'pending'`).bind(now(), id).run();

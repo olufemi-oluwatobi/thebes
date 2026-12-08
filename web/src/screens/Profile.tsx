@@ -66,6 +66,7 @@ export default function Profile() {
         </div>
       </section>
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-ink-soft">{facts.map(([i, l]) => <li key={l} className="flex items-center gap-1.5">{i}{l}</li>)}</ul>
+      <button onClick={() => go('library')} className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full border border-cream-300 px-3.5 text-[13px] font-semibold"><Ic.Box width="15" height="15" />Your library</button>
       {a.hasSeller && a.hasMarketer && <div className="mt-5"><Segmented<Role> value={S.role} onChange={(v) => v !== S.role && a.setRole(v)} items={[['marketer', 'Working as a marketer'], ['seller', 'Working as a seller']]} /></div>}
 
       {!hasRole ? (

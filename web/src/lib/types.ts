@@ -17,7 +17,7 @@ export interface Social extends Flags { id: string; marketer_id?: string; platfo
 export interface ListingAllowance { free_left: number; prices: Record<string, Cents> }
 export interface ApiMe { listing?: ListingAllowance; user: ApiUser; seller: ApiSeller | null; marketer: ApiMarketer | null; socials: Social[]; companies: Company[]; counts?: { unread_messages: number; pending_interests: number } }
 export interface Media { id: string; kind: 'image' | 'video' | 'creator_video' | 'proof'; url: string; role?: string; mime?: string; width?: number | null; height?: number | null; duration_ms?: number | null; caption?: string | null }
-export interface ApiProduct { id: string; name: string; description?: string | null; url?: string | null; category?: Category; details?: Details; cover?: string | null; image?: string | null; is_owner?: boolean }
+export interface ApiProduct { id: string; name: string; description?: string | null; url?: string | null; category?: Category; details?: Details; cover?: string | null; image?: string | null; is_owner?: boolean; hosted?: boolean; price_cents?: number | null; currency?: string; youtube_id?: string | null }
 export interface ApiFinancials { platform_fee_bps?: number; currency?: string; budget_cents?: Cents | null; payout_cap_cents?: Cents | null; funding_status?: string; spent_cents?: Cents; listing_fee_cents?: Cents; payment_due_cents?: Cents }
 export interface Requirements { min_followers?: number; countries?: string[]; platforms?: string[]; verified_only?: boolean; verified_socials?: boolean; delivery_types?: string[] }
 export interface Attachment { id: string; kind: 'image' | 'video'; url: string }
@@ -50,6 +50,7 @@ export interface Product {
   id: string; name: string; desc: string; url: string | null; category: Category; kind: string; details: Details; art: string;
   img: string | null; images: string[]; gallery: string[]; video: string | null; videoUrl: string | null;
   company: Company | null; owner: boolean; full?: boolean; missing?: boolean;
+  hosted?: boolean; priceCents?: number | null; cur?: string; youtube?: string | null;   // sold here, through our checkout
 }
 /** a product we only know by name (from an offer) */
 export type ProductLite = Pick<Product, 'name' | 'category'> & Partial<Product>;

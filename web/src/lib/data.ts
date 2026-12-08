@@ -48,6 +48,11 @@ export const KINDS: Kind[] = [
   ['newsletter', 'Newsletter', 'Free or paid email newsletters', 'newsletter', 'content', [['subscribers', 'Subscribers', 'number'], ['cadence', 'How often', 'pick', ['Daily', 'Weekly', 'Monthly']]]],
   ['playlist', 'Playlist or music', 'Spotify, Apple Music, SoundCloud', 'music', 'content', [['platform', 'Where it lives', 'pick', ['Spotify', 'Apple Music', 'YouTube Music', 'SoundCloud']], ['followers', 'Followers', 'number']]],
   ['service', 'Service', 'Coaching, design, agencies', 'service', 'service', [['price', 'Starting price', 'money']]],
+  ['audio', 'Audio', 'Music, beats, audiobooks, podcasts', 'music', 'digital', [['price', 'Price', 'money']]],
+  ['video', 'Video', 'A film, tutorial or recording you upload', 'course', 'digital', [['price', 'Price', 'money']]],
+  ['youtube', 'YouTube video', 'A video on YouTube you want seen', 'course', 'content', []],
+  ['template', 'Template or pack', 'Canva, presets, Notion, files', 'spark', 'digital', [['price', 'Price', 'money']]],
+  ['community', 'Community', 'A paid Telegram, Discord or WhatsApp group', 'service', 'service', [['price', 'Price', 'money']]],
   ['other', 'Something else', 'Anything that does not fit above', 'spark', 'other', []],
 ];
 export const kindOf = (k?: string | null): Kind => KINDS.find(x => x[0] === k) || KINDS[KINDS.length - 1];

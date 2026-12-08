@@ -21,7 +21,7 @@ export function productA(p: ApiProduct, media: Media[] = []): Product {
   const kind = (p.details?.kind as string | undefined) || kindFromCategory(p.category);
   return { id: p.id, name: p.name, desc: p.description || '', url: p.url || null, category: p.category || 'other', kind, details: p.details || {}, art: kindOf(kind)[3],
     img: cover, images: images.length ? images : cover ? [cover] : [], gallery: [], video: demo ? 'Demo' : null, videoUrl: demo?.url || null,
-    company: null, owner: false };
+    company: null, owner: false, hosted: !!p.hosted, priceCents: p.price_cents ?? null, cur: p.currency || 'USD', youtube: p.youtube_id || null };
 }
 export function offerA(o: ApiOffer): Offer {
   const f = o.financials || {}, r = o.requirements || {};
