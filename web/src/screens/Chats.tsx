@@ -27,17 +27,17 @@ function List({ deals, active }: { deals: Deal[] | null; active?: string }) {
   const shown = (deals || []).filter(d => { const c = ctx(S, d); return !q || ((c.other || '') + (d.offerTitle || '')).toLowerCase().includes(q.toLowerCase()); });
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 px-4 pb-3 pt-[max(28px,env(safe-area-inset-top))] sm:pt-8"><h1 className="mb-4 px-1 font-display text-[36px] uppercase leading-[.95] sm:text-[48px]">Chats</h1>
-        <div className="relative"><Ic.Search width="18" height="18" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search chats" className="h-12 w-full rounded-xl border border-cream-300 bg-paper pl-10 pr-4 text-[15px] outline-none placeholder:text-ink-faint focus:border-ink" /></div>
+      <div className="shrink-0 px-4 pb-3 pt-[max(28px,env(safe-area-inset-top))] sm:pt-8"><h1 className="mb-4 px-1 font-display text-[36px] uppercase leading-[.95] sm:text-[48px]">Deals</h1>
+        <div className="relative"><Ic.Search width="18" height="18" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search deals" className="h-12 w-full rounded-xl border border-cream-300 bg-paper pl-10 pr-4 text-[15px] outline-none placeholder:text-ink-faint focus:border-ink" /></div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-32 md:pb-4">
-        {!deals ? <Spinner /> : shown.length === 0 && <Empty icon={<Ic.Chat />} title={q ? 'No matches' : 'No chats yet'} text={q ? 'Try another name.' : S.role === 'seller' ? 'When you accept an application, the chat opens here.' : 'When a seller accepts your application, the chat opens here.'} action={!q && <Button tone="secondary" onClick={() => go(S.role === 'seller' ? 'me' : 'feed')}>{S.role === 'seller' ? 'See applications' : 'Browse offers'}</Button>} />}
+        {!deals ? <Spinner /> : shown.length === 0 && <Empty icon={<Ic.Tag />} title={q ? 'No matches' : 'No deals yet'} text={q ? 'Try another name.' : S.role === 'seller' ? 'When you take a marketer on, the deal shows up here.' : 'When you join an offer, your deal and your link show up here.'} action={!q && <Button tone="secondary" onClick={() => go(S.role === 'seller' ? 'me' : 'feed')}>{S.role === 'seller' ? 'See applications' : 'Browse offers'}</Button>} />}
         {shown.map(d => { const { other } = ctx(S, d); return (
-          <button key={d.id} onClick={() => go('chats/' + d.id)} className={cx('flex w-full items-start gap-3 rounded-card px-3 py-3 text-left transition', active === d.id ? 'bg-cream-100' : 'hover:bg-white/[.04]')}>
+          <button key={d.id} onClick={() => go('deals/' + d.id)} className={cx('flex w-full items-start gap-3 rounded-card px-3 py-3 text-left transition', active === d.id ? 'bg-cream-100' : 'hover:bg-white/[.04]')}>
             <Avatar name={other} size={44} />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2"><span className={cx('[overflow-wrap:anywhere]', d.unread ? 'font-bold' : 'font-semibold')}>{other}</span><span className="tnum shrink-0 text-caption text-ink-faint">{ago(d.lastAt)}</span></div>
-              <div className="mt-0.5 flex items-center gap-2"><span className={cx('[overflow-wrap:anywhere] text-small', d.unread ? 'font-semibold text-ink' : 'text-ink-soft')}>{d.offerTitle}</span>{d.status !== 'active' && <Status s={d.status} />}{d.unread > 0 && <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-ember px-1.5 text-[11px] font-bold text-white">{d.unread}</span>}</div>
+              <div className="flex items-center justify-between gap-2"><span className="[overflow-wrap:anywhere] font-semibold">{other}</span><span className="tnum shrink-0 text-caption text-ink-faint">{ago(d.lastAt)}</span></div>
+              <div className="mt-0.5 flex items-center gap-2"><span className="[overflow-wrap:anywhere] text-small text-ink-soft">{d.offerTitle}</span>{d.status !== 'active' && <Status s={d.status} />}</div>
             </div>
           </button>); })}
       </div>
@@ -45,41 +45,21 @@ function List({ deals, active }: { deals: Deal[] | null; active?: string }) {
   );
 }
 
-function Conversation({ d, onInfo, onBack }: { d: Deal; onInfo: () => void; onBack: () => void }) {
-  const { S, a } = useStore();
-  const { o, p, other, verified } = ctx(S, d);
-  const msgs = S.msgs[d.id];
-  const [t, setT] = useState(''); const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs?.length, d.id]);
-  const submit = (e: React.FormEvent) => { e.preventDefault(); if (!t.trim()) return; a.send(d, t); setT(''); };
-  const mineId = a.me?.id;
+/** a deal: who it is with, then everything to track it. No messages: the link, the clicks and the money are the conversation */
+function DealPage({ d, onBack }: { d: Deal; onBack: () => void }) {
+  const { S } = useStore();
+  const { other, verified } = ctx(S, d);
   return (
-    <div className="flex h-full min-h-0 flex-col bg-cream-50">
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-cream-200 bg-cream-50/90 px-3 backdrop-blur-md sm:px-5">
-        <IconButton size="sm" label="Back" className="md:hidden" onClick={onBack}><Ic.Back width="20" height="20" /></IconButton>
-        <Avatar name={other} size={40} />
-        <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 font-semibold leading-5"><span className="[overflow-wrap:anywhere]">{other}</span>{verified && <Verified />}</div><button onClick={() => go('offer/' + o.id)} className="block max-w-full [overflow-wrap:anywhere] text-caption text-ink-soft hover:text-ink">{o.title}</button></div>
-        <IconButton size="sm" tone="soft" label="Deal details" className="xl:hidden" onClick={onInfo}><Ic.Info width="20" height="20" /></IconButton>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-[720px] flex-col justify-end gap-1.5 px-4 py-6 sm:px-6">
-          <div className="mb-4 flex flex-col items-center gap-2 text-center"><ProductArt p={p} fit={0.55} className="h-14 w-14 rounded-2xl" /><div className="text-small font-semibold">Deal started {d.since}</div><div className="max-w-xs text-caption text-ink-soft">Terms are frozen. Report deliveries and get them verified in the deal details.</div></div>
-          {!msgs ? <Spinner /> : msgs.map((m, i) => { const me = m.sender_id === mineId, prev = msgs[i - 1], grouped = prev && prev.sender_id === m.sender_id; return (
-            <div key={m.id} className={cx('flex', me ? 'justify-end' : 'justify-start', !grouped && i > 0 && 'mt-3')}>
-              <div className={cx('max-w-[78%] whitespace-pre-line break-words rounded-[20px] px-4 py-2.5 text-[15px] leading-[22px]', me ? 'rounded-br-md bg-army text-onarmy' : 'rounded-bl-md bg-cream-100 text-ink', m.is_deleted && 'italic opacity-60')}>
-                {m.is_deleted ? 'Message deleted' : m.body}<span className={cx('tnum float-right ml-3 mt-1.5 text-[11px] leading-none', me ? 'text-onarmy/60' : 'text-ink-faint')}>{clock(m.created_at)}</span>
-              </div>
-            </div>); })}
-          <div ref={end} />
-        </div>
+    <div className="h-full min-h-0 overflow-y-auto bg-cream-50">
+      <div className="mx-auto max-w-[720px] px-4 pb-32 sm:px-6 md:pb-10">
+        <header className="flex items-center gap-3 pb-5 pt-[max(18px,env(safe-area-inset-top))] sm:pt-8">
+          <IconButton size="sm" label="Back" className="md:hidden" onClick={onBack}><Ic.Back width="20" height="20" /></IconButton>
+          <Avatar name={other} size={40} />
+          <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 font-semibold leading-5"><span className="[overflow-wrap:anywhere]">{other}</span>{verified && <Verified />}</div><div className="text-caption text-ink-soft">Deal started {d.since}</div></div>
+          <Status s={d.status} />
+        </header>
+        <Panel d={d} />
       </div>
-      {d.status === 'ended' ? <div className="shrink-0 border-t border-cream-200 bg-cream-50 px-5 py-4 text-center text-small text-ink-soft">This deal has ended.</div> : (
-        <form onSubmit={submit} className="shrink-0 border-t border-cream-200 bg-cream-50 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-5">
-          <div className="mx-auto flex max-w-[720px] items-center gap-2">
-            <input value={t} onChange={e => setT(e.target.value)} maxLength={4000} placeholder={'Message ' + (other || '').split(' ')[0]} className="h-12 min-w-0 flex-1 rounded-full border border-cream-300 bg-paper px-5 text-[15px] outline-none transition placeholder:text-ink-faint focus:border-ink" />
-            <button type="submit" aria-label="Send" className={cx('grid h-12 w-12 shrink-0 place-items-center rounded-full transition active:scale-95', t.trim() ? 'bg-army text-onarmy hover:bg-army-600' : 'bg-cream-100 text-ink-faint')}><Ic.Send width="20" height="20" /></button>
-          </div>
-        </form>)}
     </div>
   );
 }
@@ -102,7 +82,7 @@ function Panel({ d }: { d: Deal }) {
         <div className="rounded-[20px] border border-cream-200 bg-paper p-4"><div className="text-caption text-ink-soft">{seller ? 'Paid out' : 'Earned'}</div><div className="tnum mt-1 font-display text-[26px] leading-none">{money(earned, cur)}</div></div>
         <div className="rounded-[20px] border border-cream-200 bg-paper p-4"><div className="text-caption text-ink-soft">{o.type === 'open' ? 'Paid by' : job ? 'Left in this job' : 'Budget left'}</div><div className="tnum mt-1 font-display text-[26px] leading-none">{o.type === 'open' ? programName(String(d.terms.program || '')) : job ? money(Math.max(0, job - earned), cur) : left == null ? 'Open' : money(left, cur)}</div></div>
       </div>
-      <Tabs value={tab} onChange={setTab} items={[['dels', 'Proof', seller ? pend : 0], ['overview', 'Overview'], ['terms', 'Terms']]} />
+      <Tabs value={tab} onChange={setTab} items={[['dels', 'Tracking', seller ? pend : 0], ['overview', 'Overview'], ['terms', 'Terms']]} />
       {tab === 'overview' && <Rows rows={[['Status', <Status key="s" s={d.status} />], ['Reward', T.reward(d.terms, cur) + ' ' + T.sub(d.terms, cur).split(' · ')[0]], ['Max you can earn', cap ? money(cap, cur) : 'No limit'], cap ? ['Progress', <span key="p" className="inline-block w-24"><Bar pct={earned / cap * 100} /></span>] : null, ['Started', d.since]]} />}
       {tab === 'overview' && seller && <RateCard d={d} />}
       {tab === 'dels' && (<div className="flex flex-col gap-4">
@@ -133,23 +113,17 @@ function Panel({ d }: { d: Deal }) {
 
 export default function Chats({ id }: { id: string }) {
   const { S, a } = useStore();
-  const [info, setInfo] = useState(false);
   const deals = S.deals, d = (deals || []).find(x => x.id === id) || null;
   const wide = typeof window !== 'undefined' && window.matchMedia('(min-width:768px)').matches;
   const sel = d || (wide && deals ? deals[0] : null);
-  useEffect(() => { setInfo(false); }, [id]);
   useEffect(() => { if (S.auth !== 'in') return; a.loadDeals(); const t = setInterval(() => a.loadDeals(), 20000); return () => clearInterval(t); }, [S.auth, S.role]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (id && deals && !d) a.loadDeal(id); }, [id, !!deals]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!sel) return; a.loadDeal(sel.id); const t = setInterval(() => a.pollMsgs(sel.id), 5000); return () => clearInterval(t); }, [sel?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (S.auth === 'out') return <div className="grid h-full place-items-center"><Empty icon={<Ic.Chat />} title="Your chats live here" text="Sign in to talk with sellers and marketers you work with." action={<Button onClick={() => a.openSignin()}>Sign in</Button>} /></div>;
+  if (S.auth === 'out') return <div className="grid h-full place-items-center"><Empty icon={<Ic.Tag />} title="Your deals live here" text="Sign in to see your links, clicks and earnings." action={<Button onClick={() => a.openSignin()}>Sign in</Button>} /></div>;
   return (
-    <div className="grid h-full grid-cols-1 md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)_360px]">
+    <div className="grid h-full grid-cols-1 md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
       <div className={cx('min-h-0 border-r border-cream-200 bg-cream-50', id ? 'hidden md:block' : 'block')}><List deals={deals} active={sel?.id} /></div>
-      {sel ? (<>
-        <div className={cx('min-h-0', id ? 'block' : 'hidden md:block')}><Conversation d={sel} onBack={() => go('chats')} onInfo={() => setInfo(true)} /></div>
-        <aside className="hidden min-h-0 overflow-y-auto border-l border-cream-200 bg-cream-50 p-6 xl:block"><Panel d={sel} /></aside>
-        <Sheet open={info} onClose={() => setInfo(false)} title="Deal details"><Panel d={sel} /></Sheet>
-      </>) : <div className={cx('place-items-center', id ? 'grid' : 'hidden md:grid')}>{id ? <Spinner /> : <Empty icon={<Ic.Chat />} title="Pick a chat" text="Your conversations with sellers and marketers live here." />}</div>}
+      {sel ? <div className={cx('min-h-0', id ? 'block' : 'hidden md:block')}><DealPage d={sel} onBack={() => go('deals')} /></div>
+        : <div className={cx('place-items-center', id ? 'grid' : 'hidden md:grid')}>{id ? <Spinner /> : <Empty icon={<Ic.Tag />} title="Pick a deal" text="Your links, clicks and earnings live here." />}</div>}
     </div>
   );
 }

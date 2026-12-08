@@ -18,9 +18,9 @@ import Admin from './screens/Admin';
 import { resumeClerk } from './lib/clerk';
 import type { Role } from './lib/types';
 
-type TabKey = 'feed' | 'chats' | 'plus' | 'wallet' | 'me';
-const TABS: [TabKey, string, Icon][] = [['feed', 'Feed', Ic.Feed], ['chats', 'Chats', Ic.Chat], ['plus', 'Create', Ic.Plus], ['wallet', 'Wallet', Ic.Wallet], ['me', 'Profile', Ic.Me]];
-const tabOf = (n: string) => ({ offer: 'feed', deal: 'chats', product: 'me', signin: 'feed', topup: 'wallet', '': 'feed' } as Record<string, string>)[n] ?? n;
+type TabKey = 'feed' | 'deals' | 'plus' | 'wallet' | 'me';
+const TABS: [TabKey, string, Icon][] = [['feed', 'Feed', Ic.Feed], ['deals', 'Deals', Ic.Tag], ['plus', 'Create', Ic.Plus], ['wallet', 'Wallet', Ic.Wallet], ['me', 'Profile', Ic.Me]];
+const tabOf = (n: string) => ({ offer: 'feed', deal: 'deals', chats: 'deals', product: 'me', signin: 'feed', topup: 'wallet', '': 'feed' } as Record<string, string>)[n] ?? n;
 
 // #signin/<route> signs in, then lands on <route> (links from the home page use this).
 // Someone who has already signed up goes to their profile instead.
@@ -38,12 +38,12 @@ export default function App() {
   useEffect(() => { if (S.auth !== 'in') return; let n: string | null = null; try { n = localStorage.getItem('gs_next'); localStorage.removeItem('gs_next'); } catch { /* storage off */ } if (n && n !== location.hash) location.hash = n; }, [S.auth]);
   if (S.auth === 'loading') return <div className="grid h-full place-items-center"><span className="animate-pulse"><LogoMark size={48} /></span></div>;
   const tab = tabOf(r.n);
-  const counts: Partial<Record<TabKey, number>> = { me: S.role === 'seller' ? S.me?.counts?.pending_interests || 0 : 0, chats: (S.deals || []).reduce((n, d) => n + (d.unread ? 1 : 0), 0) };
+  const counts: Partial<Record<TabKey, number>> = { me: S.role === 'seller' ? S.me?.counts?.pending_interests || 0 : 0 };
   let view;
   if (r.n === 'offer') view = <Offer key={r.a} id={r.a} />;
   else if (r.n === 'product') view = <Product key={r.a} id={r.a} />;
   else if (r.n === 'plus') view = <Create key={r.a} pid={r.a} />;
-  else if (r.n === 'chats') view = <Chats id={r.a} />;
+  else if (r.n === 'deals' || r.n === 'chats' || r.n === 'deal') view = <Chats id={r.a} />;   // old chat links open the deal
   else if (r.n === 'me') view = <Profile />;
   else if (r.n === 'applicant') view = <Applicant key={r.a} id={r.a} />;
   else if (r.n === 'creator') view = <CreatorPage key={r.a} id={r.a} />;
@@ -51,7 +51,7 @@ export default function App() {
   else if (r.n === 'topup') view = <TopUp />;
   else if (r.n === 'admin') view = <Admin />;
   else view = <Feed />;
-  const showNav = (['feed', 'me', 'wallet'].includes(r.n) || ((r.n === 'chats' || r.n === 'plus') && !r.a)) && !S.signin && !S.setup && !S.applyTo;
+  const showNav = (['feed', 'me', 'wallet'].includes(r.n) || ((r.n === 'deals' || r.n === 'chats' || r.n === 'plus') && !r.a)) && !S.signin && !S.setup && !S.applyTo;
   const u = a.me, both = a.hasSeller && a.hasMarketer;
   return (
     <div className="flex h-full w-full flex-col lg:flex-row">

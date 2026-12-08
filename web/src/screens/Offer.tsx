@@ -62,7 +62,7 @@ export default function Offer({ id }: { id: string }) {
 
   const waitsForBudget = o.status === 'draft' && !!o.fin.budget && !o.fin.funded;
   const primary = mine ? <Button tone={o.status === 'draft' && !waitsForBudget ? 'primary' : 'secondary'} size="lg" block disabled={waitsForBudget || o.status === 'closed'} onClick={() => a.toggleOffer(o)}>{waitsForBudget ? 'Opens once paid' : o.status === 'draft' ? 'Publish listing' : o.status === 'open' ? 'Pause listing' : o.status === 'closed' ? 'Closed' : 'Reopen listing'}</Button>
-    : accepted ? <Button size="lg" block onClick={() => go(deal ? 'chats/' + deal.id : 'chats')}><Ic.Chat width="20" height="20" />Open chat</Button>
+    : accepted ? <Button size="lg" block onClick={() => go(deal ? 'deals/' + deal.id : 'deals')}>Open the deal</Button>
     : mi ? <Button tone="sage" size="lg" block onClick={() => a.withdraw(o)}><Ic.Check width="20" height="20" />Applied · withdraw</Button>
     : e.known && !e.ok ? <Button size="lg" block disabled>You don't qualify yet</Button>
     : full ? <Button size="lg" block disabled>{o.full ? 'This offer is full' : 'Budget used up'}</Button>
@@ -161,7 +161,7 @@ function Working({ o }: { o: { id: string; fin: { cur: string } } }) {
     <Card title="Creators on this listing" sub="Their proof, newest first. Tap one to open the deal.">
       <ul className="-mx-1 flex flex-col">{deals.map((d, i) => { const dels = S.dels[d.id] || [], cur = d.currency || o.fin.cur, waiting = dels.filter(x => x.status === 'pending').length; return (
         <li key={d.id} className={i ? 'border-t border-cream-200' : ''}>
-          <button onClick={() => go('chats/' + d.id)} className="flex w-full flex-col gap-3 rounded-2xl px-1 py-3 text-left transition hover:bg-white/[.03]">
+          <button onClick={() => go('deals/' + d.id)} className="flex w-full flex-col gap-3 rounded-2xl px-1 py-3 text-left transition hover:bg-white/[.03]">
             <span className="flex items-center gap-3"><Avatar name={d.marketerName} size={40} />
               <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 font-semibold">{d.marketerName}{d.marketerVerified && <Verified />}</span>
                 <span className="block text-small text-ink-soft">{d.earned ? money(d.earned, cur) + ' paid' : 'Nothing paid yet'}{waiting ? ' · ' + waiting + ' to check' : ''}</span></span>

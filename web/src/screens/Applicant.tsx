@@ -41,14 +41,14 @@ export default function Applicant({ id }: { id: string }) {
   const interested = async () => {
     const w = await a.loadWallet();
     if (!hasFunds(o, w)) { walletFor.set({ offer: i.offer_id, title: i.offer.title, who: name, back: 'applicant/' + id, need: holdFor(o), cur: o?.fin?.cur || 'USD' }); a.toast('Top up to take on ' + name); return go(o?.job ? 'topup' : 'wallet'); }
-    setBusy(true); const rel = await a.accept({ id: i.id }); setBusy(false); if (rel) { walletFor.take(); a.loadWallet(); go('chats/' + rel); }
+    setBusy(true); const rel = await a.accept({ id: i.id }); setBusy(false); if (rel) { walletFor.take(); a.loadWallet(); go('deals/' + rel); }
   };
   const notInterested = async () => { setBusy(true); await a.deny({ id: i.id }); setBusy(false); setI({ ...i, status: 'denied' }); };
 
   return (
     <Page crumb="Application" onBack={() => history.back()} barDesktop
       bar={pending ? <><Button tone="secondary" size="lg" className="flex-1" disabled={busy} onClick={notInterested}>Not interested</Button><Button size="lg" className="flex-1" disabled={busy} onClick={interested}>Interested</Button></>
-        : i.relationship_id && i.status === 'accepted' ? <Button size="lg" block onClick={() => go('chats/' + i.relationship_id)}>Open the deal</Button> : null}>
+        : i.relationship_id && i.status === 'accepted' ? <Button size="lg" block onClick={() => go('deals/' + i.relationship_id)}>Open the deal</Button> : null}>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
         <button onClick={() => go('offer/' + i.offer_id)} className="flex items-center gap-3 rounded-[20px] border border-cream-200 bg-paper p-4 text-left">
           <span className="min-w-0 flex-1"><span className="block text-[11px] font-bold uppercase tracking-[1.5px] text-ink-faint">Applied for</span><span className="mt-1 block [overflow-wrap:anywhere] font-semibold">{i.offer.title}</span></span>

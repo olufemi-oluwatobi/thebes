@@ -60,7 +60,7 @@ export default function SellerAccount() {
               <Field label="Website" aside={<span className="text-caption text-ink-faint">Optional</span>}><Input inputMode="url" placeholder="yourbrand.com" value={f.website} onChange={set('website')} /></Field>
             </div>
           </Card>
-          <Card title="You" sub="Shown to creators in chats.">
+          <Card title="You" sub="Shown to creators on your deals.">
             <Field label="Your name"><Input maxLength={60} placeholder="e.g. Ada Okafor" value={f.name} onChange={set('name')} /></Field>
           </Card>
         </div>

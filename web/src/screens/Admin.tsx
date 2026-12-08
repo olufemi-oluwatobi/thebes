@@ -49,13 +49,13 @@ export default function Admin() {
             <span className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>{r.status === 'submitted' && !r.is_tracked && <>
               <Button size="sm" tone="secondary" onClick={async () => { const note = prompt('Why is it rejected? The creator sees this.'); if (note && await act(`/admin/squad/deliveries/${r.id}`, { action: 'reject', note }, 'Rejected')) reload(); }}>Reject</Button>
               <Button size="sm" onClick={async () => (await act(`/squad/deliveries/${r.id}/verify`, r.auto_amount_cents ? { amount_cents: r.auto_amount_cents } : {}, 'Approved')) && reload()}>Approve</Button></>}</span>]}
-          onOpen={(r) => go('chats/' + r.relationship_id)} />}
+          onOpen={(r) => go('deals/' + r.relationship_id)} />}
         {sec === 'links' && <Table name="links" filters={[['', 'All'], ['busy', 'With clicks'], ['blocked', 'Blocked']]}
           head={['Link', 'Who', 'Clicks', '']} row={(r, reload) => [<><b className="block [overflow-wrap:anywhere] font-mono">/s/{r.code}</b><span className="block [overflow-wrap:anywhere] text-caption text-ink-soft">{r.offer}</span>{r.destination && <span className="block [overflow-wrap:anywhere] text-caption text-ink-faint">→ {r.destination}</span>}</>,
             <span className="block [overflow-wrap:anywhere] text-small">{r.seller} → {r.creator}</span>,
             <span className="flex flex-wrap gap-1"><Tag tone="good">{r.real_clicks} counted</Tag><Tag>{r.clicks} visits</Tag>{r.bots ? <Tag tone="warn">{r.bots} robots</Tag> : null}{r.sales ? <Tag tone="good">{r.sales} sales</Tag> : null}</span>,
             <span className="flex justify-end" onClick={(e) => e.stopPropagation()}><Button size="sm" tone={r.is_blocked ? 'secondary' : 'danger'} onClick={async () => (await act(`/admin/squad/links/${r.id}`, { action: r.is_blocked ? 'unblock' : 'block' }, r.is_blocked ? 'Link working again' : 'Link stopped counting')) && reload()}>{r.is_blocked ? 'Unblock' : 'Block'}</Button></span>]}
-          onOpen={(r) => go('chats/' + r.relationship_id)} />}
+          onOpen={(r) => go('deals/' + r.relationship_id)} />}
         {sec === 'clicks' && <Table name="clicks" filters={[['', 'All'], ['counted', 'Counted'], ['repeat', 'Repeat visits'], ['bots', 'Robots'], ['paid', 'Paid']]}
           head={['Visit', 'Link', 'Counted', '']} row={(r, reload) => [<><b className="block">{ago(r.created_at)}</b><span className="block [overflow-wrap:anywhere] text-caption text-ink-soft">{[r.country, r.referer_host, 'visitor ' + r.visitor].filter(Boolean).join(' · ')}</span></>,
             <><span className="block [overflow-wrap:anywhere] font-mono text-small">/s/{r.code}</span><span className="block [overflow-wrap:anywhere] text-caption text-ink-soft">{r.creator}</span></>,
@@ -91,7 +91,7 @@ export default function Admin() {
             <span className="block [overflow-wrap:anywhere] text-small">{r.seller} → {r.creator}</span>,
             r.hold_id ? <span className="flex items-center gap-2"><span className="tnum">{money(r.hold_cents, r.currency)}</span><Tag tone={r.hold_status === 'held' ? 'warn' : r.hold_status === 'released' ? 'good' : 'neutral'}>{r.hold_status === 'held' ? 'Held' : r.hold_status === 'released' ? 'Paid' : 'Refunded'}</Tag></span> : <span className="text-caption text-ink-faint">No hold</span>,
             <span className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>{r.hold_status === 'held' && <><Button size="sm" tone="secondary" onClick={async () => (await act(`/admin/squad/holds/${r.hold_id}/refund`, {}, 'Refunded to the seller')) && reload()}>Refund</Button><Button size="sm" onClick={async () => (await act(`/admin/squad/holds/${r.hold_id}/release`, {}, 'Paid to the creator')) && reload()}>Job done</Button></>}</span>]}
-          onOpen={(r) => go('chats/' + r.id)} />}
+          onOpen={(r) => go('deals/' + r.id)} />}
         {sec === 'transactions' && <Table name="transactions" filters={[['', 'All'], ['topup', 'Top-ups'], ['hold', 'Holds & fees'], ['earning', 'Job done'], ['payout', 'Withdrawals'], ['refund', 'Refunds'], ['adjust', 'Adjustments']]}
           head={['What', 'Who', 'Amount', 'When']} row={(r) => [<><b className="block">{KIND[r.kind] || r.kind}</b><span className="block [overflow-wrap:anywhere] text-caption text-ink-soft">{r.note}</span></>,
             <button className="[overflow-wrap:anywhere] text-left text-small hover:underline" onClick={(e) => { e.stopPropagation(); setUser(r.user_id); }}>{r.email}</button>,
@@ -244,7 +244,7 @@ function UserSheet({ id, onClose, act }: { id: string | null; onClose: () => voi
           {d.offers.length > 0 && <section><h4 className="mb-2 font-semibold">Offers</h4><ul className="flex flex-col gap-2">{d.offers.map((o: AdminRow) => <li key={o.id} className="flex items-center gap-2 rounded-xl bg-cream-100 px-3 py-2 text-small"><button className="min-w-0 flex-1 [overflow-wrap:anywhere] text-left hover:underline" onClick={() => go('offer/' + o.id)}>{o.title}</button>
             {o.is_blocked ? <Button size="sm" tone="secondary" onClick={() => act(`/admin/squad/offers/${o.id}`, { action: 'unblock' }, 'Restored').then((r) => r && reload())}>Restore</Button> : <Button size="sm" tone="danger" onClick={() => act(`/admin/squad/offers/${o.id}`, { action: 'block' }, 'Removed').then((r) => r && reload())}>Remove</Button>}</li>)}</ul></section>}
 
-          {d.deals.length > 0 && <section><h4 className="mb-2 font-semibold">Deals</h4><ul className="flex flex-col gap-1">{d.deals.map((r: AdminRow) => <li key={r.id}><button onClick={() => go('chats/' + r.id)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-small hover:bg-white/[.03]"><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.offer}</span><Tag>{r.status}</Tag></button></li>)}</ul></section>}
+          {d.deals.length > 0 && <section><h4 className="mb-2 font-semibold">Deals</h4><ul className="flex flex-col gap-1">{d.deals.map((r: AdminRow) => <li key={r.id}><button onClick={() => go('deals/' + r.id)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-small hover:bg-white/[.03]"><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.offer}</span><Tag>{r.status}</Tag></button></li>)}</ul></section>}
         </div>
       )}
     </Sheet>

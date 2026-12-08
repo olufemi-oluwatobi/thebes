@@ -48,11 +48,11 @@ export default function Wallet({ back: ret = '' }: { back?: string }) {
         </Card>}
 
         {!!w?.holds?.length && <Card title="Held in jobs" sub="Paid to the creator when the job is done, or returned if it's cancelled.">
-          <ul className="-my-2">{w.holds.map((h, i) => <li key={h.id}><button onClick={() => go('chats/' + h.relationship_id)} className={cx('flex w-full items-center gap-3 py-3 text-left', i && 'border-t border-cream-200')}><div className="min-w-0 flex-1"><div className="[overflow-wrap:anywhere] font-semibold">{h.offer_title}</div><div className="[overflow-wrap:anywhere] text-caption text-ink-soft">{h.other} · since {day(h.created_at)}</div></div><b className="tnum">{money(h.amount_cents, h.currency)}</b><Ic.Chev width="16" height="16" className="text-ink-faint" /></button></li>)}</ul>
+          <ul className="-my-2">{w.holds.map((h, i) => <li key={h.id}><button onClick={() => go('deals/' + h.relationship_id)} className={cx('flex w-full items-center gap-3 py-3 text-left', i && 'border-t border-cream-200')}><div className="min-w-0 flex-1"><div className="[overflow-wrap:anywhere] font-semibold">{h.offer_title}</div><div className="[overflow-wrap:anywhere] text-caption text-ink-soft">{h.other} · since {day(h.created_at)}</div></div><b className="tnum">{money(h.amount_cents, h.currency)}</b><Ic.Chev width="16" height="16" className="text-ink-faint" /></button></li>)}</ul>
         </Card>}
 
         {!!w?.incoming_holds?.length && <Card title="On its way to you" sub="Held for your jobs. It lands in your wallet when the job is marked done.">
-          <ul className="-my-2">{w.incoming_holds.map((h, i) => <li key={h.id}><button onClick={() => go('chats/' + h.relationship_id)} className={cx('flex w-full items-center gap-3 py-3 text-left', i && 'border-t border-cream-200')}><div className="min-w-0 flex-1"><div className="[overflow-wrap:anywhere] font-semibold">{h.offer_title}</div><div className="[overflow-wrap:anywhere] text-caption text-ink-soft">{h.other}</div></div><b className="tnum text-army">{money(h.amount_cents, h.currency)}</b></button></li>)}</ul>
+          <ul className="-my-2">{w.incoming_holds.map((h, i) => <li key={h.id}><button onClick={() => go('deals/' + h.relationship_id)} className={cx('flex w-full items-center gap-3 py-3 text-left', i && 'border-t border-cream-200')}><div className="min-w-0 flex-1"><div className="[overflow-wrap:anywhere] font-semibold">{h.offer_title}</div><div className="[overflow-wrap:anywhere] text-caption text-ink-soft">{h.other}</div></div><b className="tnum text-army">{money(h.amount_cents, h.currency)}</b></button></li>)}</ul>
         </Card>}
 
         <Card title="Activity" pad={false} className="overflow-hidden">

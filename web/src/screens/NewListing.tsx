@@ -4,7 +4,7 @@ import { useStore, prodOf } from '../lib/store';
 import { go } from '../lib/router';
 import { TYPES, GOALS, NEW_GOALS, SYM, FEE, money, kindOf, PLATFORMS, COUNTRIES, platName } from '../lib/data';
 import type { Offer, Product, Terms } from '../lib/types';
-import { OfferCard } from './Feed';
+import { OfferCard, OfferLines } from './Feed';
 import { GoalIcon } from '../ui/goals';
 import { Page, PageTitle, Card, Rows, Button, Input, Field, Switch, Segmented, Pills, Ic, ProductArt, Sheet, cx } from '../ui/index';
 import { ListCard } from '../ui/ListCard';
@@ -22,7 +22,18 @@ const DEF: Record<GoalKey, { terms: Record<string, string>; job: string; platfor
   post: { terms: { fee: '20' }, job: '20', platforms: ['instagram', 'x', 'tiktok', 'facebook', 'linkedin'], minf: 0, delivery: 'social_post' },
   review: { terms: { fee: '50' }, job: '50', platforms: ['youtube', 'tiktok', 'instagram'], minf: 1000, delivery: 'video' },
 };
-const TITLE: Record<GoalKey, (p: string) => string> = { traffic: (p) => 'Send people to ' + p, sales: (p) => 'Sell ' + p + ' and earn on every order', newsletter: (p) => 'Grow the ' + p + ' newsletter', story: (p) => 'Put ' + p + ' in your story', post: (p) => 'Recommend ' + p + ' in a post', review: (p) => 'Review ' + p + ' on video' };
+// the listing's title: the seller asking, in plain words, with what it pays ("Help me sell my book for 10%")
+const NOUN: Record<string, string> = { ebook: 'book', course: 'course', software: 'app', physical: 'product', newsletter: 'newsletter', playlist: 'playlist', service: 'service' };
+const nounOf = (p: Pick<Product, 'kind'>) => NOUN[p.kind || ''] || 'product';
+const TITLE: Record<GoalKey, (n: string, t: Terms, cur: string) => string> = {
+  traffic: (n, t, c) => 'Send people to my ' + n + (+t.rate_cents ? ' for ' + money(+t.rate_cents, c) + ' a click' : ''),
+  sales: (n, t, c) => 'Help me sell my ' + n + (t.percent ? ' for ' + t.percent + '%' : +t.amount_cents ? ' for ' + money(+t.amount_cents, c) + ' a sale' : ''),
+  newsletter: (_n, t, c) => 'Grow my newsletter' + (+t.rate_cents ? ' for ' + money(+t.rate_cents, c) + ' a subscriber' : ''),
+  story: (n, t, c) => 'Put my ' + n + ' in your story' + (+t.fee_cents ? ' for ' + money(+t.fee_cents, c) : ''),
+  post: (n, t, c) => 'Post about my ' + n + (+t.fee_cents ? ' for ' + money(+t.fee_cents, c) : ''),
+  review: (n, t, c) => 'Review my ' + n + ' on video' + (+t.fee_cents ? ' for ' + money(+t.fee_cents, c) : ''),
+};
+const titleOf = (L: Draft, p: Pick<Product, 'kind' | 'name'>) => (L.type ? TITLE[L.type](nounOf(p), termsOf(L), L.cur) : p.name);
 const UNIT: Record<GoalKey, string> = { traffic: 'click', sales: 'sale', newsletter: 'subscriber', story: 'story', post: 'post', review: 'video' };
 const PROOF: Record<GoalKey, string> = { traffic: 'Counted automatically through their link.', sales: 'Counted through their link. Paid once the order clears.', newsletter: 'Counted through their sign-up link.', story: 'Logged when they send it, paid 24 hours later unless you flag it.', post: 'Logged when they send the link, paid 24 hours later unless you flag it.', review: 'Logged when they send the video, paid 24 hours later unless you flag it.' };
 interface Draft { step: number; pid: string | null; type: GoalKey | null; terms: Record<string, string>; budgetOn: boolean; cur: string; budget: string; cap: string; platforms: string[]; minf: number; countries: string[]; verified: boolean; verifiedSocials: boolean; max: number; delivery: string | null; title: string; files: { file: File; url: string }[]; job: string }
@@ -78,7 +89,7 @@ export default function NewListing({ pid }: { pid?: string }) {
     if (st === 5 && L.title.trim() && L.title.trim().length < 3) return 'The name needs at least 3 characters';
     return null;
   };
-  const publish = async () => { if (!p || !L.type || !t) return; setBusy(true); const id = await a.addOffer({ ...L, type: L.type, title: L.title.trim() || TITLE[L.type](p.name), terms: t, budget: null, cap: null, job }, p); setBusy(false); if (id && id !== 'draft') go('offer/' + id); };
+  const publish = async () => { if (!p || !L.type || !t) return; setBusy(true); const id = await a.addOffer({ ...L, type: L.type, title: L.title.trim() || titleOf(L, p), terms: t, budget: null, cap: null, job }, p); setBusy(false); if (id && id !== 'draft') go('offer/' + id); };
   const next = () => {
     const err = valid(); if (err) return a.toast(err);
     if (st < 6) return set({ step: st + 1 });
@@ -86,7 +97,7 @@ export default function NewListing({ pid }: { pid?: string }) {
     if (gate('seller', publish, async () => ({ L: { ...L, files: [], fileData: (await Promise.all(L.files.filter(f => f.file.size < 2 * 1048576).map(f => fileToData(f.file)))).filter(Boolean) } }))) publish();
   };
   const back = () => st > (pid ? 2 : 1) ? set({ step: st - 1 }) : go('plus');
-  const titles = ({ 1: ['Which product is this listing for?', 'A listing is one ask for one product. You can make several per product.'], 2: ['What do you want the community to do for you?', 'One goal per listing. Make another listing for a different goal.'], 3: ['How do you want to reward them?', 'What a result earns, and the budget each creator gets.'], 4: ['What kind of creator?', 'Leave it open to get more applicants. You still accept each one.'], 5: ['Name your listing', 'Links and details come from your product. Attach anything that helps.'], 6: ['Review and publish', 'It goes live right away. Money is only held when you take someone on.'] } as Record<number, [string, string]>)[st]!;
+  const titles = ({ 1: ['Which product is this listing for?', 'A listing is one ask for one product. You can make several per product.'], 2: ['What do you want the community to do for you?', 'One goal per listing. Make another listing for a different goal.'], 3: ['How do you want to reward them?', 'What a result earns, and the budget each creator gets.'], 4: ['What kind of creator?', 'Leave it open to get more applicants. You still accept each one.'], 5: ['Your offer', 'This is what creators see first. Attach anything that helps.'], 6: ['Review and publish', 'It goes live right away. Money is only held when you take someone on.'] } as Record<number, [string, string]>)[st]!;
   const label = st === 6 ? (busy ? 'Publishing…' : 'Publish listing') : 'Continue';
 
   return (
@@ -145,7 +156,7 @@ export default function NewListing({ pid }: { pid?: string }) {
               <Switch on={L.verified} onChange={v => set({ verified: v })} label="Verified creators only" sub="The creator's identity has been checked." />
             </div></Card>)}
           {st === 5 && p && L.type && (<>
-            <Card><Field label="Listing name"><Input value={L.title} maxLength={120} onChange={e => set({ title: e.target.value })} placeholder={TITLE[L.type](p.name)} /></Field></Card>
+            <Card><Field label="Your offer" help={L.title ? undefined : 'Creators see this first. Leave it as it is, or say it your way.'}><Input value={L.title || titleOf(L, p)} maxLength={120} onChange={e => set({ title: e.target.value === titleOf(L, p) ? '' : e.target.value })} /></Field></Card>
             <Card title="Attachments" sub="Optional. Photos, clips or anything creators should see. Up to 6.">
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                 {L.files.map((f, i) => (
@@ -159,7 +170,7 @@ export default function NewListing({ pid }: { pid?: string }) {
           </>)}
           {st === 6 && p && L.type && T && t && (<>
             <div className="lg:hidden"><FeedPreview L={L} p={p} thumb={thumb} /></div>
-            <Card title="What you're asking" action={<button className="text-small font-semibold text-army hover:underline" onClick={() => set({ step: 2 })}>Edit</button>}><Rows rows={[['Product', p.name], ['Goal', goal?.[1]], ['Reward', T.reward(t, L.cur) + ' ' + T.sub(t, L.cur)], ['Name', L.title.trim() || TITLE[L.type](p.name)], L.files.length > 0 && ['Attachments', L.files.length + ' file' + (L.files.length > 1 ? 's' : '')]]} /></Card>
+            <Card title="What you're asking" action={<button className="text-small font-semibold text-army hover:underline" onClick={() => set({ step: 2 })}>Edit</button>}><Rows rows={[['Product', p.name], ['Goal', goal?.[1]], ['Reward', T.reward(t, L.cur) + ' ' + T.sub(t, L.cur)], ['Your offer', L.title.trim() || titleOf(L, p)], L.files.length > 0 && ['Attachments', L.files.length + ' file' + (L.files.length > 1 ? 's' : '')]]} /></Card>
             <Card title="Who can apply" action={<button className="text-small font-semibold text-army hover:underline" onClick={() => set({ step: 4 })}>Edit</button>}><Rows rows={[['Platforms', L.platforms.length ? L.platforms.map(platName).join(', ') : 'Any'], ['Audience', L.minf ? L.minf.toLocaleString() + '+ followers' : 'Any size'], ['Based in', L.countries.length ? L.countries.join(', ') : 'Anywhere'], ['How many', L.max ? 'Up to ' + L.max : 'No limit'], ['Verified', [L.verifiedSocials && 'Accounts', L.verified && 'Creators'].filter(Boolean).join(' and ') || 'Not required']]} /></Card>
             <Card title="Payment" action={<button className="text-small font-semibold text-army hover:underline" onClick={() => set({ step: 3 })}>Edit</button>}><Rows rows={[costRow, ['Budget per creator', money(job, L.cur)], ...(jobFee ? [['Fee (' + FEE / 100 + '%)', money(jobFee, L.cur)] as [string, string]] : []), ['Held when you accept someone', <b key="h">{money(job + jobFee, L.cur)}</b>], wal != null && ['Your wallet', money(wal, L.cur)]]} />{wal != null && wal < job + jobFee && <button onClick={() => { try { sessionStorage.setItem('gs_wallet_for', JSON.stringify({ offer: '', title: L.title || 'your listing', back: 'plus', need: job + jobFee, cur: L.cur })); } catch { /* */ } go('topup'); }} className="mt-3 text-small font-semibold text-army hover:underline">Top up your wallet</button>}</Card>
           </>)}
@@ -174,13 +185,13 @@ export default function NewListing({ pid }: { pid?: string }) {
 // how the listing will look in the feed: the real feed card
 function FeedPreview({ L, p, thumb }: { L: Draft; p: Product; thumb?: string | null }) {
   const { a } = useStore();
-  const o = { id: 'preview', pid: p.id, type: L.type || 'traffic', terms: L.type ? termsOf(L) : {}, title: L.title || (L.type ? TITLE[L.type](p.name) : p.name), co: a.me?.company || p.name, cover: thumb || null,
+  const o = { id: 'preview', pid: p.id, type: L.type || 'traffic', terms: L.type ? termsOf(L) : {}, title: L.title || titleOf(L, p), co: a.me?.company || p.name, cover: thumb || null,
     fin: { cur: L.cur, budget: null, cap: null, funded: false, spent: 0, fee: 0, due: 0, bps: 0 } } as unknown as Offer;
   return (
     <div className="flex flex-col gap-2">
       <span className="text-[11px] font-bold uppercase tracking-[1.5px] text-ink-faint">Feed preview</span>
       <OfferCard o={o} p={p} className="w-full" />
-      <span className="min-w-0"><span className="block [overflow-wrap:anywhere] text-[14px] font-semibold">{o.title}</span><span className="block [overflow-wrap:anywhere] text-[12px] text-ink-soft">{o.co}</span></span>
+      <OfferLines o={o} p={p} />
     </div>
   );
 }

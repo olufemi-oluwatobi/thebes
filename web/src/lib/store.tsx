@@ -209,7 +209,7 @@ function buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProduct
       putOffers([{ id: o.id, myInterest: { ...r.interest, relId: r.relationship?.id || null }, myRel: r.relationship ? { id: r.relationship.id } : null }]);
       patch((s) => { s.deals = null; });
       toast('You are in. Add your affiliate link to the deal.');
-      if (r.relationship) location.hash = 'chats/' + r.relationship.id;
+      if (r.relationship) location.hash = 'deals/' + r.relationship.id;
     },
     async sendApply(o: Offer, message: string, social_id: string) {
       const r = await run(() => api<{ interest: ApiInterest }>(`/squad/offers/${o.id}/interests`, { method: 'POST', body: { message: message || undefined, social_id: social_id || undefined } }));
@@ -254,7 +254,7 @@ function buildActions({ S, ref, patch, toast, run, loadMe, putOffers, putProduct
       if (!r) return null;
       patch((s) => { s.recv = (s.recv || []).map((x) => x.id === i.id ? { ...x, status: 'accepted' } : x); s.deals = null; });
       await api(`/squad/relationships/${r.relationship.id}/messages`, { method: 'POST', body: { body: "Welcome! You're accepted and your terms are locked in." } }).catch(() => {});
-      toast('Accepted. Chat opened.');
+      toast('Accepted. The deal is open.');
       return r.relationship.id;
     },
     async deny(i: { id: string }) {
