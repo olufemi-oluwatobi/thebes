@@ -117,7 +117,7 @@ export default function Offer({ id }: { id: string }) {
             <div className="flex items-start gap-4"><ProductArt p={p} fit={0.5} className="h-16 w-[85px] shrink-0 rounded-2xl" /><div className="min-w-0"><div className="font-semibold">{p.name}</div><div className="text-small text-ink-soft">{kindOf(p.kind)[1]}</div>{p.desc && <p className="mt-2 line-clamp-3 text-small text-ink/80">{p.desc}</p>}</div></div>
             {factsOf(p).length > 0 && <div className="mt-4"><Rows rows={factsOf(p)} /></div>}
           </Card>
-          <Card title="Terms"><Rows rows={Object.entries(o.terms).map(([k, v]) => [fieldLabel(k), fmtTerm(k, v, F.cur)])} /></Card>
+          <Card title="Terms"><Rows rows={Object.entries(o.terms).filter(([k]) => k !== 'program').map(([k, v]) => [fieldLabel(k), fmtTerm(k, v, F.cur)])} /></Card>
         </div>
         <aside className="flex flex-col gap-6 lg:sticky lg:top-0 lg:self-start">
           <Card>
