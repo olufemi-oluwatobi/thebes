@@ -43,7 +43,7 @@
     // webhook URL https://gorillasquad.xyz/api/payments/bachs/webhook). Without the secret key, top-ups fall back to bank transfer.
     // Product analytics, session replay and heatmaps (PostHog). The project key is public (phc_...); empty = off.
     // The browser sends through /ingest on this Worker. POSTHOG_HOST: https://us.i.posthog.com or https://eu.i.posthog.com
-    "POSTHOG_KEY": "",
+    "POSTHOG_KEY": "phc_uu7okF4s7W8dkappbNdX4qpuNhtR9MojABD4N8XSyfWZ",
     "POSTHOG_HOST": "https://us.i.posthog.com",
     "PAYMENTS_MODE": "bachs",
     "BACHS_API_BASE": "https://api.bachs.io"
