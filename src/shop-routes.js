@@ -259,5 +259,32 @@ export function shopRoutes(app, { needUser, uid, now, HttpError, track }) {
     return c.json({ sales: s });
   });
 
+  // ---------- reviews: buyers only, one per purchase ----------
+  const shortName = (n, email) => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); if (w.length) return w[0] + (w[1] ? ' ' + w[1][0].toUpperCase() + '.' : ''); return String(email || 'Buyer').split('@')[0].slice(0, 2) + '…'; };
+  app.get('/api/shop/p/:id/reviews', async (c) => {
+    const pid = c.req.param('id');
+    const sum = await DB(c).prepare(`SELECT COUNT(*) n, AVG(stars) avg, SUM(stars = 5) s5, SUM(stars = 4) s4, SUM(stars = 3) s3, SUM(stars = 2) s2, SUM(stars = 1) s1 FROM product_reviews WHERE product_id = ? AND is_hidden = 0`).bind(pid).first();
+    const seller = await DB(c).prepare(`SELECT COUNT(*) n, AVG(r.stars) avg, COUNT(DISTINCT r.product_id) products FROM product_reviews r JOIN products p ON p.id = r.product_id
+      WHERE r.is_hidden = 0 AND p.seller_id = (SELECT seller_id FROM products WHERE id = ?) AND r.product_id <> ?`).bind(pid, pid).first();
+    const items = (await DB(c).prepare(`SELECT id, name, stars, body, created_at, updated_at FROM product_reviews WHERE product_id = ? AND is_hidden = 0 ORDER BY (body IS NOT NULL AND body <> '') DESC, updated_at DESC LIMIT 30`).bind(pid).all()).results;
+    const g = await grantFor(c, pid);
+    const mine = g ? await DB(c).prepare('SELECT stars, body FROM product_reviews WHERE grant_id = ?').bind(g.id).first() : null;
+    return c.json({ summary: { count: sum.n, avg: sum.avg ? Math.round(sum.avg * 10) / 10 : null, dist: [sum.s5 || 0, sum.s4 || 0, sum.s3 || 0, sum.s2 || 0, sum.s1 || 0] },
+      seller: seller.n ? { count: seller.n, avg: Math.round(seller.avg * 10) / 10, products: seller.products } : null, items, can_review: !!g, mine });
+  });
+  app.post('/api/shop/p/:id/reviews', async (c) => {
+    const pid = c.req.param('id'), b = await body(c), t = now(), u = c.get('user');
+    const g = await grantFor(c, pid);
+    if (!g) no(403, 'only people who bought this can review it', 'not_owned');
+    const stars = Math.round(Number(b.stars));
+    if (!(stars >= 1 && stars <= 5)) no(400, 'pick 1 to 5 stars', 'invalid');
+    const text = b.body == null ? null : String(b.body).trim().slice(0, 2000) || null;
+    const name = shortName(u?.display_name || u?.name, g.email);
+    await DB(c).prepare(`INSERT INTO product_reviews (id, product_id, grant_id, user_id, name, stars, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(grant_id) DO UPDATE SET stars = excluded.stars, body = excluded.body, name = excluded.name, updated_at = excluded.updated_at`).bind(uid('rv'), pid, g.id, g.user_id || u?.id || null, name, stars, text, t, t).run();
+    track(c, g.user_id || 'buyer:' + g.id, 'product reviewed', { product_id: pid, stars, has_text: !!text, $process_person_profile: !!g.user_id });
+    return c.json({ ok: true });
+  });
+
   return { orderEvent };
 }

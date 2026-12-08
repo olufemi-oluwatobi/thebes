@@ -56,6 +56,44 @@ function Owned({ s, onRead }: { s: Shop; onRead: (f: ShopFile) => void }) {
   );
 }
 
+/** ratings: the average, how they spread across 1–5 stars, the seller's rating elsewhere, and what buyers wrote. A buyer can rate it. */
+type Reviews = { summary: { count: number; avg: number | null; dist: number[] }; seller: { count: number; avg: number; products: number } | null; items: { id: string; name: string; stars: number; body: string | null; updated_at: number }[]; can_review: boolean; mine: { stars: number; body: string | null } | null };
+const Stars = ({ n, size = 18, onPick }: { n: number; size?: number; onPick?: (k: number) => void }) => (
+  <span className="inline-flex gap-0.5">{[1, 2, 3, 4, 5].map(k => {
+    const star = <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.6-.7z" className={k <= Math.round(n) ? 'fill-army' : 'fill-cream-200'} /></svg>;
+    return onPick ? <button key={k} type="button" aria-label={k + ' star' + (k > 1 ? 's' : '')} onClick={() => onPick(k)} className="p-0.5">{star}</button> : <span key={k}>{star}</span>;
+  })}</span>
+);
+function Ratings({ pid, token }: { pid: string; token: string | null }) {
+  const { a } = useStore();
+  const [r, setR] = useState<Reviews | null>(null), [stars, setStars] = useState(0), [text, setText] = useState(''), [busy, setBusy] = useState(false), [all, setAll] = useState(false);
+  const q = token ? '?t=' + token : '';
+  const load = () => api<Reviews>(`/shop/p/${pid}/reviews${q}`).then(x => { setR(x); if (x.mine) { setStars(x.mine.stars); setText(x.mine.body || ''); } }).catch(() => {});
+  useEffect(() => { void load(); }, [pid, token]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!r) return null;
+  const save = async () => { if (!stars) return a.toast('Pick how many stars'); setBusy(true); try { await api(`/shop/p/${pid}/reviews${q}`, { method: 'POST', body: { stars, body: text } }); a.toast('Thanks for the review'); await load(); } catch (e) { a.toast((e as Error).message); } setBusy(false); };
+  const { count, avg, dist } = r.summary, shown = all ? r.items : r.items.slice(0, 5);
+  return (
+    <section className="border-t border-cream-200 px-5 py-5">
+      <div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-[17px] font-bold">Ratings</h2>{count > 0 && <span className="flex items-center gap-1.5 text-small"><Stars n={1} size={16} /><b>{avg}</b><span className="text-ink-soft">({count} rating{count > 1 ? 's' : ''})</span></span>}</div>
+      {count > 0 ? <div className="flex flex-col gap-2">{dist.map((n, i) => { const pct = Math.round(n / count * 100); return (
+        <div key={i} className="grid grid-cols-[56px_1fr_40px] items-center gap-3 text-small"><span>{5 - i} star{i < 4 ? 's' : ''}</span><span className="h-6 overflow-hidden rounded-md border border-cream-300"><span className="block h-full bg-army" style={{ width: pct + '%' }} /></span><span className="tnum text-right text-ink-soft">{pct}%</span></div>); })}</div>
+        : <p className="text-small text-ink-soft">No ratings yet.</p>}
+      {r.seller && <p className="mt-4 flex flex-wrap items-center gap-1.5 text-small text-ink-soft"><Stars n={r.seller.avg} size={14} />Seller rating: <b className="text-ink">{r.seller.avg}</b> from {r.seller.count} review{r.seller.count > 1 ? 's' : ''} across {r.seller.products} other product{r.seller.products > 1 ? 's' : ''}.</p>}
+      {r.can_review && <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-cream-200 p-4">
+        <div className="text-small font-semibold">{r.mine ? 'Your review' : 'Rate it'}</div>
+        <Stars n={stars} size={28} onPick={setStars} />
+        <textarea value={text} onChange={e => setText(e.target.value)} maxLength={2000} placeholder="What did you think? (optional)" className="min-h-[88px] w-full rounded-xl border border-cream-300 bg-paper p-3 text-[15px] outline-none placeholder:text-ink-faint focus:border-ink" />
+        <Btn onClick={save} disabled={busy}>{r.mine ? 'Update review' : 'Post review'}</Btn>
+      </div>}
+      {shown.length > 0 && <ul className="mt-5 flex flex-col divide-y divide-cream-200">{shown.map(x => (
+        <li key={x.id} className="py-4 first:pt-0"><div className="flex items-center justify-between gap-2"><Stars n={x.stars} size={15} /><span className="text-caption text-ink-faint">{new Date(x.updated_at).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
+          {x.body && <p className="mt-2 whitespace-pre-line text-body text-ink/90">{x.body}</p>}<div className="mt-1 text-caption text-ink-soft">{x.name}</div></li>))}</ul>}
+      {r.items.length > 5 && <button onClick={() => setAll(!all)} className="mt-2 text-small font-semibold text-army hover:underline">{all ? 'Show fewer' : 'Show all ' + r.items.length + ' reviews'}</button>}
+    </section>
+  );
+}
+
 export default function ProductPage({ arg }: { arg: string }) {
   const { a } = useStore();
   const [pid, extra] = arg.split('/'), orderId = extra?.startsWith('paid-') ? extra.slice(5) : null;
@@ -130,6 +168,7 @@ export default function ProductPage({ arg }: { arg: string }) {
             <p className={'whitespace-pre-line text-body text-ink/90 ' + (long && !more ? 'line-clamp-6' : '')}>{s.description}</p>
             {long && <button onClick={() => setMore(!more)} className="mt-3 inline-flex items-center gap-1 text-small font-semibold text-army hover:underline">{more ? 'Show less' : 'Read more'}</button>}
           </section>}
+          <Ratings pid={pid} token={s.token || tokenOf(pid)} />
         </article>
         <p className="mt-6 text-center text-caption text-ink-faint">Sold on <button className="hover:underline" onClick={() => go('feed')}>Gorilla Squad</button> · Paid securely · Refunds within 7 days</p>
       </div>

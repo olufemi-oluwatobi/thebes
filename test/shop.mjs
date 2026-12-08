@@ -73,5 +73,12 @@ ok('buying again just returns access', (await buyer.post(`/api/shop/p/${P}/check
 r = await mk.get(`/api/shop/relationships/${RID}/sales`);
 ok('the deal shows the sale: $1.00 commission waiting', r.sales?.n === 1 && r.sales.commission === 100 && r.sales.waiting === 100, JSON.stringify(r.body));
 
+// reviews: only the buyer, once (changing it updates it)
+ok('someone who did not buy cannot review', (await anon.post(`/api/shop/p/${P}/reviews`, { stars: 5 })).status === 403);
+ok('the buyer reviews it', (await anon.post(`/api/shop/p/${P}/reviews?t=${TOKEN}`, { stars: 4, body: 'Could not put it down.' })).status === 200);
+ok('and changes their mind', (await anon.post(`/api/shop/p/${P}/reviews?t=${TOKEN}`, { stars: 5, body: 'Could not put it down.' })).status === 200);
+r = await anon.get(`/api/shop/p/${P}/reviews`);
+ok('the page shows one 5-star review', r.summary?.count === 1 && r.summary.avg === 5 && r.summary.dist[0] === 1 && r.items[0].body === 'Could not put it down.', JSON.stringify(r.body));
+
 console.log(`\n${pass} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
