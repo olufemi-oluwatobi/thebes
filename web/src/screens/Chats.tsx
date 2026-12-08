@@ -10,6 +10,7 @@ import type { Deal, Delivery, Offer, ProductLite, State, Tracking } from '../lib
 import type { ReactNode } from 'react';
 import type React from 'react';
 import { fieldLabel, fmtTerm, Bar } from './Offer';
+import { makerOf } from '../lib/cards';
 import { Player } from '../ui/parts';
 
 type Ctx = { o: Pick<Offer, 'id' | 'title' | 'type' | 'terms' | 'fin' | 'co'> & { coV?: boolean }; p: ProductLite; seller: boolean; other: string; verified: boolean };
@@ -48,13 +49,15 @@ function List({ deals, active }: { deals: Deal[] | null; active?: string }) {
 /** a deal: who it is with, then everything to track it. No messages: the link, the clicks and the money are the conversation */
 function DealPage({ d, onBack }: { d: Deal; onBack: () => void }) {
   const { S } = useStore();
-  const { other, verified } = ctx(S, d);
+  const c = ctx(S, d), open = c.o.type === 'open' && !c.seller;
+  // on a listing from elsewhere the marketer is working for the product's maker, not our house account
+  const by = open ? makerOf(c.o, c.p) : null, other = by ? '@' + by.handle : c.other, verified = by ? false : c.verified;
   return (
     <div className="h-full min-h-0 overflow-y-auto bg-cream-50">
       <div className="mx-auto max-w-[720px] px-4 pb-32 sm:px-6 md:pb-10">
         <header className="flex items-center gap-3 pb-5 pt-[max(18px,env(safe-area-inset-top))] sm:pt-8">
           <IconButton size="sm" label="Back" className="md:hidden" onClick={onBack}><Ic.Back width="20" height="20" /></IconButton>
-          <Avatar name={other} size={40} />
+          <Avatar name={by?.name || other} src={by?.avatar} size={40} />
           <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 font-semibold leading-5"><span className="[overflow-wrap:anywhere]">{other}</span>{verified && <Verified />}</div><div className="text-caption text-ink-soft">Deal started {d.since}</div></div>
           <Status s={d.status} />
         </header>
