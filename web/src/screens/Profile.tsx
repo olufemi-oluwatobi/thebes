@@ -80,7 +80,6 @@ export default function Profile() {
       </>)}
       <div className="mt-6 flex flex-col gap-6">
         {!seller && a.hasMarketer && <CreatorDetails key={(a.me?.marketer?.niches || []).join() + (a.me?.marketer?.city || '')} />}
-        {seller && a.hasSeller && <Stores />}
         {a.hasSeller && <Button tone="secondary" block onClick={() => go('plus/seller')}><Ic.Store width="18" height="18" />Edit seller account</Button>}
         {!(a.hasSeller && a.hasMarketer) && hasRole && <Button tone="secondary" block onClick={() => seller ? a.openSetup('marketer') : go('plus/seller')}>{seller ? 'Also promote offers' : 'Create a seller account'}</Button>}
       </div>

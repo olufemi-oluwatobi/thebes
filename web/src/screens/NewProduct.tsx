@@ -11,7 +11,7 @@ import { Stepper, useGate, takeDraft, fileToData, dataToFile, factsOf, sellerRea
 import { CropSheet } from '../ui/crop';
 
 const STEPS = ['Type', 'Details', 'Media', 'Preview'];
-const LINK: Record<string, [string, string]> = { physical: ['Store link', 'https://yourstore.com/product'], software: ['Website or app link', 'https://yourapp.com'], ebook: ['Where to buy it', 'https://gumroad.com/…'], course: ['Course page', 'https://…'],
+const LINK: Record<string, [string, string]> = { physical: ['Store link', 'https://yourstore.com/product'], software: ['Website or app link', 'https://yourapp.com'], ebook: ['Where to buy it', 'https://…'], course: ['Course page', 'https://…'],
   newsletter: ['Subscribe page', 'https://yournewsletter.substack.com'], playlist: ['Playlist link', 'https://open.spotify.com/playlist/…'], service: ['Website', 'https://…'], other: ['Link', 'https://…'] };
 const NAME: Record<string, string> = { physical: 'e.g. Glow Serum', software: 'e.g. Notely', ebook: 'e.g. The Quiet Founder', course: 'e.g. Pricing in 30 Days', newsletter: 'e.g. Lagos Food Weekly', playlist: 'e.g. Afro Focus Mix', service: 'e.g. Brand design sprint', other: 'Name it' };
 interface Draft { step: number; kind: string | null; name: string; desc: string; url: string; details: Details & { currency: string }; file: File | null; img: string | null; orig: File | null; sample: boolean; gallery: { file: File; url: string; orig: File }[]; videoFile: File | null; video: string | null }

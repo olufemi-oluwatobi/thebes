@@ -135,7 +135,7 @@ export default function NewListing({ pid }: { pid?: string }) {
                 </div>
                 <p className="flex gap-2 text-small text-ink-soft"><Ic.Clock width="16" height="16" className="mt-0.5 shrink-0 text-army" />Fixed price. Each one is logged the moment it's sent and paid 24 hours later, unless you flag it.</p>
               </div>}
-              {(L.type === 'traffic' || L.type === 'sales') && <p className="mt-4 flex gap-2 text-small text-ink-soft"><Ic.Visit width="16" height="16" className="mt-0.5 shrink-0 text-army" />{L.type === 'traffic' ? 'Tracked. Each creator gets their own link; we count real, unique clicks and pay them daily.' : 'Tracked. Each creator gets their own link. Connect Gumroad and we see every sale; for Amazon you add orders from your report.'}</p>}
+              {(L.type === 'traffic' || L.type === 'sales') && <p className="mt-4 flex gap-2 text-small text-ink-soft"><Ic.Visit width="16" height="16" className="mt-0.5 shrink-0 text-army" />{L.type === 'traffic' ? 'Tracked. Each creator gets their own link; we count real, unique clicks and pay them daily.' : 'Tracked. Each creator gets their own link, and every sale through it is counted.'}</p>}
             </Card>
             <Card title="Budget per creator" sub="Held from your wallet when you take someone on. Paid to them when the job is done, or returned if it's cancelled.">
               <Field label="Each creator gets up to"><Input type="number" min="1" step="1" pre={SYM[L.cur].trim()} value={L.job || DEF[L.type].job} onChange={e => set({ job: e.target.value })} /></Field>
