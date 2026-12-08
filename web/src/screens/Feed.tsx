@@ -1,18 +1,26 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { useStore, prodOf } from '../lib/store';
 import { go } from '../lib/router';
-import { CATS, money } from '../lib/data';
-import { offerCard } from '../lib/cards';
+import { CATS } from '../lib/data';
+import { makerOf, priceOf } from '../lib/cards';
 import type { Offer, ProductLite } from '../lib/types';
-import { Avatar, LogoMark, cx } from '../ui/index';
-import { ListCard } from '../ui/ListCard';
+import { Avatar, LogoMark, ProductArt, cx } from '../ui/index';
 
-const left = (o: Offer) => (o.fin.budget == null ? (o.job ? money(o.job, o.fin.cur) + ' a creator' : 'Open budget') : money(Math.max(0, o.fin.budget - o.fin.spent), o.fin.cur) + ' left');
 
-/** an offer as a Listiegram list card */
-export function OfferCard({ o, p, animate = false, className = '' }: { o: Offer; p: ProductLite; animate?: boolean; className?: string }) {
-  const d = useMemo(() => offerCard(o, p), [o, p]);
-  return <ListCard data={d} slide={{ type: 'intro' }} animate={animate} className={className} label={o.title} />;
+/** an offer's thumbnail: the product's own picture, or a plain cover with its name */
+export function OfferCard({ o, p, className = '' }: { o: Offer; p: ProductLite; animate?: boolean; className?: string }) {
+  return <ProductArt p={p} className={cx('block aspect-square w-full bg-cream-100', className)} k={o.id} />;
+}
+/** under a thumbnail: the offer, who the product is by, its price */
+export function OfferLines({ o, p, big = false }: { o: Offer; p: ProductLite; big?: boolean }) {
+  const by = makerOf(o, p), price = priceOf(p);
+  return (
+    <span className="flex min-w-0 flex-col gap-1.5">
+      <span className={cx('block [overflow-wrap:anywhere] font-semibold leading-snug', big ? 'text-[20px]' : 'text-[15px]')}>{o.title}</span>
+      <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-ink-soft"><Avatar name={by.name} src={by.avatar} size={22} /><span className="truncate">@{by.handle}</span></span>
+      {price && <span className="text-[14px] font-semibold text-ink">{price}</span>}
+    </span>
+  );
 }
 
 function Chips({ value, onChange, options }: { value: string; onChange: (k: string) => void; options: [string, string][] }) {
@@ -63,12 +71,10 @@ export default function Feed() {
                 // the newest offer, like Listiegram's featured template
                 <button onClick={() => go('offer/' + top.o.id)} className="foil mb-5 mt-2 block w-full rounded-[22px] p-[2px] text-left">
                   <span className="flex gap-4 rounded-[20px] bg-cream-50 p-[18px]">
-                    <span className="w-[104px] flex-none overflow-hidden rounded-xl lg:w-[150px]"><OfferCard o={top.o} p={top.p} /></span>
+                    <span className="w-[112px] flex-none overflow-hidden rounded-xl lg:w-[160px]"><OfferCard o={top.o} p={top.p} /></span>
                     <span className="flex min-w-0 flex-col gap-1.5">
                       <span className="text-[11px] font-bold tracking-[1.5px] text-army">TOP OFFER</span>
-                      <span className="font-display text-[26px] uppercase leading-none lg:text-[34px]">{top.p.name}</span>
-                      <span className="text-[13px] leading-snug text-ink-soft">{top.o.title}</span>
-                      <span className="[overflow-wrap:anywhere] text-[12px] text-ink-faint">{top.o.co} · {left(top.o)}</span>
+                      <OfferLines o={top.o} p={top.p} big />
                       <span className="mt-auto inline-flex h-9 w-fit items-center rounded-full bg-army px-3.5 text-[13px] font-bold text-onarmy">See offer</span>
                     </span>
                   </span>
@@ -78,10 +84,7 @@ export default function Feed() {
                 {rest.map(({ o, p }) => (
                   <button key={o.id} onClick={() => go('offer/' + o.id)} className="group flex min-w-0 flex-col gap-2 text-left">
                     <span className="overflow-hidden rounded-2xl border border-cream-200 transition group-hover:border-ink-soft"><OfferCard o={o} p={p} /></span>
-                    <span className="min-w-0">
-                      <span className="block [overflow-wrap:anywhere] text-[14px] font-semibold">{p.name}</span>
-                      <span className="block [overflow-wrap:anywhere] text-[12px] text-ink-soft">{o.co} · {left(o)}</span>
-                    </span>
+                    <OfferLines o={o} p={p} />
                   </button>
                 ))}
               </div>

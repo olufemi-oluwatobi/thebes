@@ -15,7 +15,9 @@ const nameOf = (u?: { display_name?: string | null; first_name?: string | null; 
 export function productA(p: ApiProduct, media: Media[] = []): Product {
   const images = media.filter((m) => m.kind === 'image').map((m) => m.url);
   const demo = media.find((m) => m.role === 'demo' || m.kind === 'video');
-  const cover = p.cover || images[0] || null;
+  // a product listed from elsewhere carries its own picture's address in its details
+  const ext = typeof p.details?.image === 'string' && /^https:\/\//.test(p.details.image) ? p.details.image : null;
+  const cover = p.cover || images[0] || ext;
   const kind = (p.details?.kind as string | undefined) || kindFromCategory(p.category);
   return { id: p.id, name: p.name, desc: p.description || '', url: p.url || null, category: p.category || 'other', kind, details: p.details || {}, art: kindOf(kind)[3],
     img: cover, images: images.length ? images : cover ? [cover] : [], gallery: [], video: demo ? 'Demo' : null, videoUrl: demo?.url || null,

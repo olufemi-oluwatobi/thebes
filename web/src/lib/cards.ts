@@ -75,3 +75,16 @@ export function kindCard(kind: string): CardData {
     items: k.picks.map((t, i) => ({ title: t, creator: null, note: null, image: null, kind: ik, seed: kind + i })) };
 }
 export const KIND_KEYS = KINDS.map(k => k[0]);
+
+/** who an offer's product is by: its maker when it was listed from elsewhere, else the seller */
+export function makerOf(o: Pick<Offer, 'co'>, p: ProductLite): { name: string; handle: string; avatar: string | null } {
+  const d = (p.details || {}) as Record<string, unknown>;
+  if (typeof d.creator === 'string' && d.creator) return { name: d.creator, handle: typeof d.handle === 'string' && d.handle ? d.handle : handleOf(d.creator), avatar: typeof d.avatar === 'string' && /^https:\/\//.test(d.avatar) ? d.avatar : null };
+  return { name: o.co, handle: handleOf(o.co), avatar: null };
+}
+/** the product's own price, when it has one */
+export function priceOf(p: ProductLite): string | null {
+  const d = (p.details || {}) as Record<string, unknown>, n = Number(d.price);
+  return d.price != null && d.price !== '' && n > 0 ? money(Math.round(n * 100), String(d.currency || 'USD')) : null;
+}
+

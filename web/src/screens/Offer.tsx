@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useStore, offerOf, prodOf, elig } from '../lib/store';
 import { go, back } from '../lib/router';
-import { TYPES, money, FEE, GOALS, kindOf, platName, programName, programJoin } from '../lib/data';
+import { TYPES, money, FEE, GOALS, kindOf, platName } from '../lib/data';
 import type { Product, Terms } from '../lib/types';
 import { factsOf } from '../ui/wizard';
 import { Page, Card, Rows, Button, IconButton, Status, Chip, Ic, Avatar, Sheet, Verified, Empty, ProductArt } from '../ui/index';
 import { Steps, Player } from '../ui/parts';
-import { CardPlayer } from '../ui/ListCard';
-import { offerCard } from '../lib/cards';
+
+import { makerOf, priceOf } from '../lib/cards';
 
 const HOW: Record<string, [string, string][]> = {
   post: [['Apply', 'Say which account you will post on.'], ['Post it', 'Recommend it in your own words and send the link.'], ['Get paid', 'Paid 24 hours after you send it, unless the seller flags it.']],
@@ -18,7 +18,7 @@ const HOW: Record<string, [string, string][]> = {
   newsletter: [['Apply', 'Show the seller where your readers are.'], ['Share the sign-up', 'Each confirmed subscriber counts.'], ['Get paid', 'Paid per subscriber.']],
   story: [['Apply', 'Show the seller your account.'], ['Post the story', 'Keep it up for 24 hours, then send proof.'], ['Get paid', 'Paid 24 hours after you send proof, unless the seller flags it.']],
   review: [['Apply', 'Show the seller your channel.'], ['Post your review', 'Film it, post it, send the link.'], ['Get paid', 'Paid 24 hours after you send it, unless the seller flags it.']],
-  open: [['Join', 'No review: you get a Gorilla Squad link at once.'], ['Get your affiliate link', 'Join the program and paste your own link into the deal.'], ['Share it honestly', 'Say that you earn from the sale. The program pays you directly.']],
+  open: [['Join', 'No review: you get your link at once.'], ['Add your affiliate link', 'Your deal shows you how.'], ['Share it honestly', 'Say that you earn from the sale.']],
   introduction: [['Apply', 'Tell the seller who you can introduce.'], ['Make the intro', 'Connect them with a real buyer.'], ['Share the contract', 'When it signs, you earn your share.']],
 };
 export const fieldLabel = (k: string) => ({ daily_cap: 'Daily limit', tiers: 'Bigger audiences', amount_cents: 'Per sale', fee_cents: 'Per post', percent: 'Commission', cookie_days: 'Attribution window', rate_cents: 'Rate', per: 'Paid per', share_percent: 'Your share', min_contract_cents: 'Minimum contract' } as Record<string, string>)[k] || k.replace(/_/g, ' ');
@@ -41,7 +41,7 @@ export const earnLine = (type: string, t: Terms, cur: string) => { const n = (v:
   : type === 'post' ? 'Earn ' + money(n(t.fee_cents), cur) + ' for each post that stays up.' + more
   : type === 'review' ? 'Earn ' + money(n(t.fee_cents), cur) + ' for each review video you post.' + more
   : type === 'attention' ? 'Earn ' + money(n(t.rate_cents), cur) + ' for every ' + (t.per || 'click') + ' you bring.'
-  : type === 'open' ? 'Earn ' + t.percent + '% of every sale you bring, paid to you by ' + programName(String(t.program || '')) + '.'
+  : type === 'open' ? 'Earn ' + t.percent + '% of every sale you bring.'
   : type === 'commission' ? 'Earn ' + t.percent + '% of every sale you bring' + (t.cookie_days ? ', counted for ' + t.cookie_days + ' days after a click.' : '.')
   : 'Earn ' + t.share_percent + '% of any contract you help sign' + (t.min_contract_cents ? ' (from ' + money(n(t.min_contract_cents), cur) + ').' : '.'); };
 const plat = platName;
@@ -69,20 +69,20 @@ export default function Offer({ id }: { id: string }) {
     : o.status !== 'open' ? <Button size="lg" block disabled>Not taking applications</Button>
     : o.type === 'open' ? <Button size="lg" block disabled={busy} onClick={async () => { setBusy(true); try { await a.joinOpen(o); } finally { setBusy(false); } }}>Get my link</Button>
     : <Button size="lg" block onClick={() => a.apply(o)}>Apply</Button>;
-  const open = o.type === 'open', program = String(o.terms.program || '');
+  const open = o.type === 'open', by = makerOf(o, p), price = priceOf(p);
 
   return (
     <Page crumb={mine ? 'Your listing' : 'Feed'} onBack={() => back(mine ? 'me' : 'feed')} bar={<>{p.url && <IconButton tone="secondary" size="lg" label="Visit website" onClick={visitFn}><Ic.Visit width="20" height="20" /></IconButton>}<div className="flex-1">{primary}</div></>}>
       <div className="mb-8">
         <div className="mb-3 flex flex-wrap items-center gap-2"><Status s={mine && F.budget && !F.funded ? 'unfunded' : o.status} /><Chip tone="sage">{GOALS.find(g => g[0] === o.type)?.[1] || T.name}</Chip><Chip>{kindOf(p.kind)[1]}</Chip></div>
         <h1 className="font-display text-[36px] uppercase leading-[.95] sm:text-[48px]">{o.title}</h1>
-        <div className="mt-3 flex items-center gap-2.5 text-small text-ink-soft"><Avatar name={o.co} size={28} /><span className="font-semibold text-ink">{o.co}</span>{o.coV && <Verified />}{p.name && p.name !== o.co && <button onClick={() => go('product/' + o.pid)} className="hover:text-ink hover:underline">· {p.name}</button>}</div>
+        <div className="mt-3 flex items-center gap-2.5 text-small text-ink-soft"><Avatar name={by.name} src={by.avatar} size={28} /><span className="font-semibold text-ink">@{by.handle}</span>{!open && o.coV && <Verified />}</div>
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-2 text-small text-ink-soft"><button onClick={() => go('product/' + o.pid)} className="font-semibold text-ink hover:underline">{p.name}</button>{price && <span className="font-semibold text-ink">· {price}</span>}</div>
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6">
           <div className="mx-auto w-full max-w-[360px]">
-            <CardPlayer data={offerCard(o, p)} />
-            <p className="mt-2 text-center text-[12px] text-ink-faint">Tap the card to see every slide. Share it as it is.</p>
+            <ProductArt p={p} className="block aspect-square w-full overflow-hidden rounded-[22px] border border-cream-200 bg-cream-100" />
             {p.videoUrl && <Button tone="secondary" block className="mt-3" onClick={() => setDemo(true)}><Ic.Play width="14" height="14" />Watch the demo</Button>}
           </div>
           <Card title={mine ? 'Your brief' : 'The brief'} sub={mine ? 'What creators are asked to do.' : 'What the seller wants you to do.'}>
@@ -90,14 +90,13 @@ export default function Offer({ id }: { id: string }) {
             {o.files?.length > 0 && <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">{o.files.map(f => <a key={f.id} href={f.url} target="_blank" rel="noreferrer" className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-cream-100">{f.kind === 'image' ? <img src={f.url} alt="" className="h-full w-full object-cover" /> : <><video src={f.url} muted playsInline preload="metadata" className="h-full w-full object-cover" /><span className="absolute inset-0 grid place-items-center"><span className="grid h-8 w-8 place-items-center rounded-full bg-black/50 text-white"><Ic.Play width="12" height="12" /></span></span></>}</a>)}</div>}
             <div className="mt-4 flex gap-3 rounded-2xl bg-sage p-4"><Ic.Wallet width="20" height="20" className="shrink-0 text-army" /><p className="text-small font-semibold text-army">{earnLine(o.type, o.terms, F.cur)}</p></div>
           </Card>
-          {open && <Card title={'Open program on ' + programName(program)} sub="A real product listed by Gorilla Squad. Its maker has not signed up here.">
+          {open && <Card title="How you get paid" sub="Open to everyone. Nobody reviews your request.">
             <ol className="flex list-decimal flex-col gap-2 pl-5 text-small text-ink/90">
-              <li>Tap Get my link. You join at once; nobody reviews it.</li>
-              <li>Join {programName(program)}'s affiliate program (<a className="font-semibold text-army hover:underline" href={programJoin(program)} target="_blank" rel="noopener">how it works</a>) and copy your own affiliate link for this product.</li>
-              <li>Paste it into your deal. Your Gorilla Squad link then sends people to it, and we count the clicks.</li>
+              <li>Tap Get my link. You are in at once.</li>
+              <li>Add your affiliate link for this product to your deal. The deal shows you where to get it.</li>
+              <li>Share your Gorilla Squad link. Every sale through it earns you {String(o.terms.percent)}%.</li>
               <li>When you share it, say plainly that you earn from the sale.</li>
             </ol>
-            <p className="mt-3 text-caption text-ink-soft">{programName(program)} pays your commission directly. Gorilla Squad takes nothing from it. If the product does not appear in your {programName(program)} affiliate dashboard, its maker has turned affiliates off: tell us and we will take the listing down.</p>
           </Card>}
           {mine && <Working o={o} />}
           {mine ? (
@@ -106,7 +105,7 @@ export default function Offer({ id }: { id: string }) {
                 <button key={i.id} onClick={() => go('applicant/' + i.id)} className="flex min-h-[68px] items-center gap-3 rounded-2xl px-3 text-left transition hover:bg-white/[.03]"><Avatar name={i.who?.name} size={44} /><div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 font-semibold">{i.who?.name}{i.who?.verified && <Verified />}</div><div className="[overflow-wrap:anywhere] text-small text-ink-soft">{i.who?.social ? plat(i.who.social.platform) + ' · ' + (i.who.social.followers || 0).toLocaleString() + ' followers' : 'No account picked'}{i.who?.country ? ' · ' + i.who.country : ''}</div></div><Status s={i.status} /><Ic.Chev width="18" height="18" className="text-ink-faint" /></button>))}</div>
                 : <Empty icon={<Ic.Me />} title="No applications yet" text={o.status === 'open' ? 'Marketers who apply show up here for you to review.' : 'Applications open once the offer is live.'} />}
             </Card>
-          ) : <Steps title="How it works" sub={open ? 'The program sets the commission and pays it.' : 'Terms are frozen the moment the seller accepts you.'} steps={HOW[o.type] || HOW.commission!} />}
+          ) : <Steps title="How it works" sub={open ? 'Join, add your link, share it.' : 'Terms are frozen the moment the seller accepts you.'} steps={HOW[o.type] || HOW.commission!} />}
           {!mine && (
             <Card title="Who can apply">
               <ul className="flex flex-col">{(e.res.length ? e.res : [{ ok: true, t: 'Open to every marketer', you: 'No requirements' }]).map((x, i) => (
@@ -133,7 +132,7 @@ export default function Offer({ id }: { id: string }) {
             <div className="mt-3"><Rows rows={[['Max per marketer', F.cap ? money(F.cap, F.cur) : 'No limit']]} /></div></>}
             {o.job && !mine ? <p className="mt-2 text-caption text-ink-soft">Held by Gorilla Squad when you're accepted, and paid to you when the job is done.</p> : null}
             <div className="mt-5 hidden flex-col gap-2.5 lg:flex">{primary}{p.url && <Button tone="secondary" size="lg" block onClick={visitFn}><Ic.Visit width="18" height="18" />Visit website</Button>}</div>
-            <p className="mt-4 flex gap-2 text-caption text-ink-soft"><Ic.Shield width="16" height="16" className="shrink-0" />{mine ? 'You can pause or reopen this any time.' : open ? 'Open to every marketer. The program pays you, not Gorilla Squad.' : 'The seller reviews every application. Terms are frozen once accepted.'}</p>
+            <p className="mt-4 flex gap-2 text-caption text-ink-soft"><Ic.Shield width="16" height="16" className="shrink-0" />{mine ? 'You can pause or reopen this any time.' : open ? 'Open to every marketer. No review.' : 'The seller reviews every application. Terms are frozen once accepted.'}</p>
           </Card>
           {mine && (
             <Card title="Financials" action={F.budget ? <Status s={F.funded ? 'funded' : 'unfunded'} /> : null}>

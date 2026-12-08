@@ -3,7 +3,7 @@ import { Stars } from '../ui/creator';
 import { api } from '../lib/api';
 import { useStore, offerOf, prodOf } from '../lib/store';
 import { go } from '../lib/router';
-import { TYPES, SYM, money, ago, clock, platName, PAY, programName } from '../lib/data';
+import { TYPES, SYM, money, ago, clock, platName, PAY, programName, programJoin } from '../lib/data';
 import { Ic, IconButton, Button, Avatar, Status, Tabs, Rows, Field, Input, Textarea, Select, Sheet, ProductArt, Verified, Empty, Spinner as Spin, cx } from '../ui/index';
 import { SOC } from '../ui/creator';
 import type { Deal, Delivery, Offer, ProductLite, State, Tracking } from '../lib/types';
@@ -214,7 +214,7 @@ function TrackBox({ d, cur, seller }: { d: Deal; cur: string; seller: boolean })
     <div className="flex flex-col gap-3 rounded-[20px] border border-cream-200 bg-paper p-4">
       <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-bold uppercase tracking-[1.5px] text-ink-faint">{seller ? 'Their link' : 'Your link'}</span>{t.link.is_blocked && <Status s="paused" />}</div>
       <button onClick={copy} className="flex h-12 items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-3 text-left"><Ic.Visit width="16" height="16" className="shrink-0 text-army" /><span className="min-w-0 flex-1 [overflow-wrap:anywhere] font-mono text-[13px]">{t.link.url.replace(/^https?:\/\//, '')}</span><span className="text-caption font-bold text-army">Copy</span></button>
-      {open && !t.link.destination && t.side === 'marketer' ? <div className="rounded-xl bg-[#ffd59a]/10 p-3 text-small text-[#ffd59a]">Your link sends people to the product without your affiliate code, so the sale would not be yours. <button className="font-semibold underline" onClick={() => { setDest(''); setEdit(true); }}>Add your {programName(program)} affiliate link</button></div>
+      {open && !t.link.destination && t.side === 'marketer' ? <div className="rounded-xl bg-[#ffd59a]/10 p-3 text-small text-[#ffd59a]">Your link sends people to the product without your affiliate code, so the sale would not be yours. <button className="font-semibold underline" onClick={() => { setDest(''); setEdit(true); }}>Add your {programName(program)} affiliate link</button>{programJoin(program) && <> · <a className="font-semibold underline" href={programJoin(program)} target="_blank" rel="noopener">How to get it</a></>}</div>
         : <div className="text-caption text-ink-soft">Sends people to <span className="break-all text-ink">{(t.link.destination || t.link.default_destination || 'the offer page').replace(/^https?:\/\//, '')}</span>{canSet && <> · <button className="font-semibold text-army" onClick={() => { setDest(t.link.destination || ''); setEdit(true); }}>Change</button></>}</div>}
       <dl className="grid grid-cols-3 gap-2">{tiles.map(([v, l]) => <div key={l} className="rounded-xl bg-cream-100 p-3"><dd className="tnum font-display text-[24px] leading-none">{v}</dd><dt className="mt-1 text-[11px] leading-tight text-ink-soft">{l}</dt></div>)}</dl>
       {isSales && t.sales.recent.length > 0 && <ul className="flex flex-col gap-1 text-caption">{t.sales.recent.slice(0, 4).map(x => <li key={x.id} className="flex items-center justify-between gap-2"><span className="text-ink-soft">{x.source === 'gumroad' ? 'Gumroad' : 'Amazon report'} · {ago(x.created_at)}{x.orders > 1 ? ' · ' + x.orders + ' orders' : ''}</span>

@@ -18,7 +18,7 @@ export const TYPES: Record<string, OfferType> = {
   story: { name: 'Story', reward: (t, cur = 'USD') => money(n(t.fee_cents), cur), sub: () => 'per story', unit: 'story' },
   post: { name: 'Post', reward: (t, cur = 'USD') => money(n(t.fee_cents), cur), sub: () => 'per post', unit: 'post' },
   review: { name: 'Review', reward: (t, cur = 'USD') => money(n(t.fee_cents), cur), sub: () => 'per review video', unit: 'video' },
-  open: { name: 'Open program', reward: t => t.percent + '%', sub: t => 'of every sale, paid by ' + programName(String(t.program || '')), unit: 'sale' },
+  open: { name: 'Commission', reward: t => t.percent + '%', sub: () => 'of every sale', unit: 'sale' },
   introduction: { name: 'Introduction', blurb: 'Introduce a buyer, share the contract', fields: [['share_percent', 'Your share %', 10], ['min_contract_cents', 'Min contract (cents)', 2000000]], reward: t => t.share_percent + '%', sub: (t, cur = 'USD') => 'of the contract' + (t.min_contract_cents ? ' · min ' + money(n(t.min_contract_cents), cur) : ''), unit: 'deal' },
 };
 // our cut on a creator's job budget, for new listings. Listings pay a flat fee to go live instead; older listings keep their own rate (fin.bps).
@@ -70,7 +70,7 @@ export const GOALS: Goal[] = [
   ['commission', 'Sell it for me', 'Creators sell it with their own link.', 'A sale'],
   ['introduction', 'Introduce me to buyers', 'Creators connect you with a company that needs it.', 'A signed contract'],
   // listed by Gorilla Squad only: real products from affiliate programs anyone can join
-  ['open', 'Open program', 'A real product from an open affiliate program.', 'A sale on the program'],
+  ['open', 'Commission', 'A real product with an open affiliate program.', 'A sale'],
 ];
 export const NEW_GOALS = GOALS.slice(0, 6);
 /** how a goal is paid: fixed fee after a 24-hour check, or per unit the system counts */

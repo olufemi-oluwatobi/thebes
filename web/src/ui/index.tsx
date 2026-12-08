@@ -110,9 +110,10 @@ export const Tag = ({ tone = 'neutral', children }: { tone?: 'neutral' | 'good' 
   <Pill hue={({ neutral: 'n', good: 'g', bad: 'r', warn: 'a', dark: 'd' } as const)[tone]}>{children}</Pill>;
 
 /** initials in a holo ring, like Listiegram's avatars */
-export const Avatar = ({ name, size = 40 }: { name?: string | null; size?: number; ring?: boolean }) => (
+export const Avatar = ({ name, size = 40, src }: { name?: string | null; size?: number; ring?: boolean; src?: string | null }) => (
   <span className="foil inline-flex shrink-0 rounded-full p-[2px]" style={{ width: size, height: size }}>
-    <span className="flex h-full w-full select-none items-center justify-center rounded-full bg-cream-100 font-bold text-ink" style={{ fontSize: Math.round(size * 0.36) }}>{initials(name)}</span>
+    {src ? <img src={src} alt="" referrerPolicy="no-referrer" className="h-full w-full rounded-full bg-cream-100 object-cover" />
+      : <span className="flex h-full w-full select-none items-center justify-center rounded-full bg-cream-100 font-bold text-ink" style={{ fontSize: Math.round(size * 0.36) }}>{initials(name)}</span>}
   </span>
 );
 export const Verified = () => <svg width="16" height="16" viewBox="0 0 24 24" className="inline shrink-0 align-[-2px]" aria-label="Verified"><path fill="#CBD6A8" d="M12 2l2.4 1.8 3-.2.9 2.9 2.5 1.7-.9 2.9.9 2.9-2.5 1.7-.9 2.9-3-.2L12 22l-2.4-1.8-3 .2-.9-2.9-2.5-1.7.9-2.9-.9-2.9 2.5-1.7.9-2.9 3 .2z" /><path d="M8 12.2l2.6 2.6L16 9.5" stroke="#121A0E" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -147,7 +148,7 @@ export const Tabs = <K extends string>({ value, onChange, items, className }: { 
 );
 /** a product's picture, or a Listiegram made-up cover with its name when there is none */
 export const ProductArt = ({ p, className }: { p: { img?: string | null; kind?: string; name?: string; id?: string; category?: string; art?: string; company?: { name: string } | null }; className?: string; k?: string; fit?: number | string }) =>
-  p.img ? <div className={cx('overflow-hidden', className)}><img src={p.img} alt="" className="h-full w-full object-cover" /></div>
+  p.img ? <div className={cx('overflow-hidden', className)}><img src={p.img} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /></div>
     : <Cover name={p.name || 'Product'} sub={p.company?.name} kind={p.kind} seed={p.id} className={className} />;
 export const Empty = ({ icon, title, text, action }: { icon?: ReactNode; title: ReactNode; text?: ReactNode; action?: ReactNode }) => (
   <div className="flex flex-col items-center px-6 py-12 text-center">
