@@ -3,7 +3,9 @@
 const SITE = 'https://gorillasquad.xyz';
 const GUIDES = ['how-to-self-publish-a-book', 'self-publishing-sites-and-communities', 'booktok-accounts-for-book-promotion'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-const VISIBLE = `p.is_deleted = 0 AND p.is_blocked = 0 AND p.is_flagged = 0 AND s.is_blocked = 0 AND s.is_deleted = 0`;
+// public pages only for products we sell ourselves, or that have an open offer right now
+const VISIBLE = `p.is_deleted = 0 AND p.is_blocked = 0 AND p.is_flagged = 0 AND s.is_blocked = 0 AND s.is_deleted = 0
+  AND (p.hosted = 1 OR EXISTS (SELECT 1 FROM offers o WHERE o.product_id = p.id AND o.status = 'open' AND o.is_deleted = 0))`;
 
 function priceOf(p, det) {
   if (p.hosted && p.price_cents != null) return { cents: p.price_cents, cur: p.currency || 'USD' };
