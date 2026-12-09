@@ -9,7 +9,7 @@
     "directory": "public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/", "/index.html", "/ingest/*", "/api/*", "/s/*", "/play/*", "/files/*", "/auth/*"]
+    "run_worker_first": ["/", "/index.html", "/ingest/*", "/api/*", "/s/*", "/play/*", "/files/*", "/auth/*", "/p/*", "/sitemap.xml", "/robots.txt"]
   },
   "d1_databases": [{ "binding": "DB", "database_name": "thebes", "database_id": "518aab82-fa35-4f59-8734-8d80be609848", "migrations_dir": "db/migrations" }],
   // wrangler r2 bucket create thebes-files

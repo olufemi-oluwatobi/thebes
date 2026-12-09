@@ -6,6 +6,7 @@ import WORDS_TXT from '../vendor/godtongue/web/games/words5.txt';
 import { squadRoutes } from './squad-routes.js';
 import { trackingRoutes, trackSweep } from './tracking.js';
 import { shopRoutes, releaseOrders } from './shop-routes.js';
+import { seoRoutes } from './seo-routes.js';
 import { clerkConfig, verifyClerkToken } from './clerk-auth.js';
 import { analyticsConfig, analyticsProxy, track } from './analytics.js';
 
@@ -866,6 +867,8 @@ app.post('/api/admin/reports/:id', async (c) => {
 trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError, track });
 const shop = shopRoutes(app, { needUser, uid, now, HttpError, track });
 squadRoutes(app, { needUser, needAdmin, fail, uid, now, json, HttpError, track, orderEvent: shop.orderEvent });
+
+seoRoutes(app);
 
 app.all('/api/*', (c) => fail(c, 404, 'no such endpoint'));
 
