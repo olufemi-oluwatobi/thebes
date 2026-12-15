@@ -45,9 +45,8 @@ app.get('/index.html', homeOrApp);
 async function homeOrApp(c) {
   const u = user(c);
   if (!u) return c.env.ASSETS.fetch(c.req.raw);
-  const done = await c.env.DB.prepare('SELECT 1 FROM sellers WHERE user_id = ?1 UNION SELECT 1 FROM marketers WHERE user_id = ?1 LIMIT 1').bind(u.id).first();
   c.header('Cache-Control', 'no-store');
-  return c.redirect(done ? '/app/#me' : '/app/#feed', 302);
+  return c.redirect('/app/#books', 302); // books first: the marketplace is switched off for now
 }
 const needUser = (c) => { const u = user(c); if (!u) throw new HttpError(401, 'sign in first', 'signin'); return u; };
 const needAdmin = (c) => { const u = needUser(c); if (u.role !== 'admin') throw new HttpError(403, 'admins only'); return u; };
@@ -112,7 +111,7 @@ app.get('/auth/verify', async (c) => {
   if (!row || row.used_at || row.expires_at < t) return c.redirect('/app/#signin');
   await DB.prepare('UPDATE login_tokens SET used_at = ? WHERE token_hash = ?').bind(t, row.token_hash).run();
   await startSession(c, row.email);
-  return c.redirect('/app/#feed');
+  return c.redirect('/app/#books');
 });
 
 // find or create the user for this email, then sign this browser in (email link and Google both end here)

@@ -22,8 +22,9 @@ function LibraryCard({ pid, s, reload }: { pid: string; s: Shop; reload: () => v
     setBusy(false);
   };
   const leave = async () => { if (!confirm('Take this book out of the free library? Its page and reader go offline.')) return; await api(`/shop/products/${pid}/library`, { method: 'DELETE' }).catch(() => {}); reload(); };
-  const Check = ({ k, children }: { k: keyof typeof acc; children: React.ReactNode }) => (
-    <label className="flex items-start gap-3 text-small"><input type="checkbox" className="mt-1 h-4 w-4 accent-army" checked={acc[k]} onChange={e => setAcc({ ...acc, [k]: e.target.checked })} /><span>{children}</span></label>);
+  // a plain function, not a component: a component made inside render remounts on every change
+  const check = (k: keyof typeof acc, children: React.ReactNode) => (
+    <label key={k} className="flex items-start gap-3 text-small"><input type="checkbox" className="mt-1 h-4 w-4 accent-army" checked={acc[k]} onChange={e => setAcc({ ...acc, [k]: e.target.checked })} /><span>{children}</span></label>);
   const status = L?.status === 'approved' ? 'Live in the free library' : L?.status === 'pending' ? 'Waiting for review' : L?.status === 'rejected' ? 'Not accepted' : null;
   return (
     <Card title="Free library" sub="Give the book away free. Readers read it on Gorilla Squad or download it; the free copy carries a sponsor page, a pay-what-you-want page and a review page, and you keep most of what readers pay.">
@@ -39,9 +40,9 @@ function LibraryCard({ pid, s, reload }: { pid: string; s: Shop; reload: () => v
         {pwyw && <Field label={`Suggested amount (${s.currency || 'USD'})`} help="Optional."><Input type="number" min="0" step="0.5" value={suggest} onChange={e => setSuggest(e.target.value)} placeholder="3" /></Field>}
         <div className="flex flex-col gap-2 rounded-2xl border border-cream-200 p-3">
           <div className="text-small font-semibold">The licence</div>
-          <Check k="rights">I wrote this book or own the rights to it, and I may give it away.</Check>
-          <Check k="free">Gorilla Squad may give it away free, on the site and as downloads, with a sponsor page, a pay-what-you-want page and a review page added. I can take it out at any time.</Check>
-          <Check k="kdp">The ebook is not in Amazon KDP Select (which does not allow giving it away elsewhere).</Check>
+          {check('rights', <>I wrote this book or own the rights to it, and I may give it away.</>)}
+          {check('free', <>Gorilla Squad may give it away free, on the site and as downloads, with a sponsor page, a pay-what-you-want page and a review page added. I can take it out at any time.</>)}
+          {check('kdp', <>The ebook is not in Amazon KDP Select (which does not allow giving it away elsewhere).</>)}
         </div>
         <Button disabled={busy || !hasBook || !author.trim() || !(acc.rights && acc.free && acc.kdp)} onClick={submit}>{busy ? 'Sending…' : L ? 'Save and send for review' : 'List it free'}</Button>
         {L && <button onClick={leave} className="text-small font-semibold text-ember hover:underline">Take it out of the free library</button>}

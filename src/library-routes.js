@@ -107,6 +107,36 @@ export function libraryRoutes(app, { needUser, needAdmin, uid, now, HttpError, t
   });
 
   // ---------- the reader's data ----------
+  // the author's dashboard: every product they have, books first, with where it lives and what it has done
+  app.get('/api/library/mine', async (c) => {
+    const u = needUser(c), db = DB(c);
+    const s = await db.prepare('SELECT id FROM sellers WHERE user_id = ? AND is_deleted = 0').bind(u.id).first();
+    if (!s) return c.json({ products: [] });
+    const rows = (await db.prepare(`SELECT p.id, p.name, p.details, p.category, p.library_status, p.library_note, p.pwyw, p.price_cents, p.currency, p.cover_media_id, a.r2_key image_key, p.created_at, p.updated_at
+      FROM products p LEFT JOIN assets a ON a.id = p.image_asset_id WHERE p.seller_id = ? AND p.is_deleted = 0 ORDER BY (p.library_status IS NULL), p.updated_at DESC LIMIT 200`).bind(s.id).all()).results;
+    if (!rows.length) return c.json({ products: [] });
+    const ids = rows.map((r) => r.id), qs = ids.map(() => '?').join(',');
+    const by = async (sql) => { const m = {}; for (const r of (await db.prepare(sql).bind(...ids).all()).results) (m[r.product_id] ||= []).push(r); return m; };
+    const [reads, grants, clicks, money, reviews] = await Promise.all([
+      by(`SELECT product_id, COUNT(*) n, SUM(progress >= .98) done FROM book_reads WHERE product_id IN (${qs}) GROUP BY product_id`),
+      by(`SELECT product_id, COUNT(*) n FROM access_grants WHERE product_id IN (${qs}) GROUP BY product_id`),
+      by(`SELECT product_id, slot, COUNT(*) n FROM book_clicks WHERE product_id IN (${qs}) GROUP BY product_id, slot`),
+      by(`SELECT product_id, kind, currency, COUNT(*) n, SUM(amount_cents) gross, SUM(seller_cents) yours FROM orders WHERE status = 'paid' AND product_id IN (${qs}) GROUP BY product_id, kind, currency`),
+      by(`SELECT product_id, COUNT(*) n, AVG(stars) avg FROM product_reviews WHERE product_id IN (${qs}) GROUP BY product_id`),
+    ]);
+    const base = new URL(c.req.url).origin;
+    return c.json({ products: rows.map((p) => {
+      const d = det(p), r = reads[p.id]?.[0], rv = reviews[p.id]?.[0];
+      const sum = (kind) => (money[p.id] || []).filter((m) => m.kind === kind).map((m) => ({ currency: m.currency, count: m.n, gross_cents: m.gross, yours_cents: m.yours }));
+      return { id: p.id, name: p.name, kind: d.kind || null, author: d.author || null, status: p.library_status, note: p.library_note, pwyw: !!p.pwyw, price_cents: p.price_cents, currency: p.currency,
+        image: p.cover_media_id ? '/api/squad/media/' + p.cover_media_id + '/file' : p.image_key ? '/files/' + p.image_key : null,
+        readers: r?.n || 0, finished: r?.done || 0, downloads: grants[p.id]?.[0]?.n || 0,
+        clicks: Object.fromEntries((clicks[p.id] || []).map((x) => [x.slot, x.n])),
+        donations: sum('donation'), sales: sum('purchase'), reviews: { count: rv?.n || 0, average: rv?.avg ? Math.round(rv.avg * 10) / 10 : null },
+        links: { page: `${base}/p/${p.id}`, reader: `${base}/read/${p.id}`, edit: `/app/#product/${p.id}` }, created_at: p.created_at, updated_at: p.updated_at };
+    }) });
+  });
+
   app.get('/api/books/:id', async (c) => {
     const p = await openBook(c, c.req.param('id')), d = det(p), book = await bookOf(c, p.id) || await extract(c, p);
     return c.json({ book: { id: p.id, name: p.name, author: d.author || book.author || null, status: p.library_status, chapters: book.chapters, start: book.excerpt_chapter || 0, pdf: !!book.pdf_file, epub: !!book.epub_file,
@@ -157,7 +187,7 @@ export function libraryRoutes(app, { needUser, needAdmin, uid, now, HttpError, t
     const g = gid && await DB(c).prepare('SELECT id FROM access_grants WHERE id = ? AND product_id = ?').bind(gid, pid).first();
     c.executionCtx?.waitUntil?.(DB(c).prepare('INSERT INTO book_clicks (id, product_id, grant_id, slot, place, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(uid('bc'), pid, g?.id || null, slot, place, now()).run());
     const d = det(p), app = `/app/#p/${encodeURIComponent(pid)}`;
-    const to = { give: app + '/give', review: app + '/review', free: app, download: app, list: '/app/#sell', sponsor: d.sponsor?.url || app, goodreads: d.goodreads_url || app }[slot];
+    const to = { give: app + '/give', review: app + '/review', free: app, download: app, list: '/app/#list', sponsor: d.sponsor?.url || app, goodreads: d.goodreads_url || app }[slot];
     return c.redirect(to, 302);
   };
   app.get('/go/:slot/:pid', go);
@@ -184,10 +214,10 @@ export function libraryRoutes(app, { needUser, needAdmin, uid, now, HttpError, t
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#26331F"><link rel="stylesheet" href="/guides/guides.css">
 <style>.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:18px;margin:24px 0}.book{display:block;color:inherit;text-decoration:none}.book .c{aspect-ratio:2/3;border-radius:10px;background:#26331F;color:#fff;display:flex;align-items:flex-end;padding:12px;font-weight:700;overflow:hidden}.book .c img{width:100%;height:100%;object-fit:cover;margin:-12px}.book b{display:block;margin-top:8px}.book small{color:#666}.tags a{display:inline-block;margin:0 8px 8px 0;padding:4px 10px;border:1px solid #ccc;border-radius:999px;text-decoration:none;color:inherit;font-size:.9em}</style>
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, description: intro, url: SITE + url, hasPart: books.slice(0, 50).map((b) => ({ '@type': 'Book', name: b.name, author: b.d.author ? { '@type': 'Person', name: b.d.author } : undefined, url: `${SITE}/p/${b.id}` })) }).replace(/</g, '\\u003c')}</script><script defer src="/analytics.js"></script></head>
-<body><header class="top"><a class="logo" href="/"><img src="/favicon.svg" alt="" width="28" height="28">Gorilla Squad</a><a class="btn sm" href="/app/#sell">List your book</a></header>
+<body><header class="top"><a class="logo" href="/"><img src="/favicon.svg" alt="" width="28" height="28">Gorilla Squad</a><a class="btn sm" href="/app/#list">List your book</a></header>
 <main class="wrap"><h1>${esc(title)}</h1><p>${esc(intro)}</p>${tags.length ? `<p class="tags">${tags.map((t) => `<a href="/books/${slugTag(t)}/">${esc(t)}</a>`).join('')}</p>` : ''}
 ${books.length ? `<div class="shelf">${books.map((b) => `<a class="book" href="/p/${esc(b.id)}"><div class="c">${b.cover_media_id ? `<img src="/api/squad/media/${esc(b.cover_media_id)}/file" alt="" loading="lazy">` : esc(b.name)}</div><b>${esc(b.name)}</b><small>${esc(b.d.author || '')}${b.stars ? ` · ★ ${Number(b.stars).toFixed(1)}` : ''}${b.readers ? ` · ${b.readers} reader${b.readers === 1 ? '' : 's'}` : ''}</small></a>`).join('')}</div>` : '<p>No books here yet.</p>'}
-<aside class="cta"><h2>Wrote a book?</h2><p>List it free. We put it in front of readers, and you keep most of what they choose to pay.</p><a class="btn" href="/app/#sell">List your book</a></aside>
+<aside class="cta"><h2>Wrote a book?</h2><p>List it free. We put it in front of readers, and you keep most of what they choose to pay.</p><a class="btn" href="/app/#list">List your book</a></aside>
 </main><footer class="foot"><a href="/">Gorilla Squad</a> · <a href="/books/">Free books</a> · <a href="/guides/">Guides</a></footer></body></html>`;
   const allTags = (books) => [...new Map(books.flatMap((b) => b.d.tags || []).map((t) => [slugTag(t), t])).values()].slice(0, 40);
   app.get('/books', (c) => c.redirect('/books/', 301));

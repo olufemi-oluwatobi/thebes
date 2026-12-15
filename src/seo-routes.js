@@ -41,7 +41,7 @@ export function seoRoutes(app, { library } = {}) {
     const p = await c.env.DB.prepare(`SELECT p.*, a.r2_key image_key, u.display_name seller_name, u.handle seller_handle, co.name company_name
       FROM products p JOIN sellers s ON s.id = p.seller_id JOIN users u ON u.id = s.user_id LEFT JOIN companies co ON co.id = p.company_id LEFT JOIN assets a ON a.id = p.image_asset_id
       WHERE p.id = ? AND ${VISIBLE}`).bind(pid).first();
-    if (!p) return c.html(`<!doctype html><meta name="robots" content="noindex"><title>Not found · Gorilla Squad</title><link rel="stylesheet" href="/guides/guides.css"><main class="wrap"><h1>That product is not here</h1><p><a href="/app/#feed">See what is on Gorilla Squad</a></p></main>`, 404);
+    if (!p) return c.html(`<!doctype html><meta name="robots" content="noindex"><title>Not found · Gorilla Squad</title><link rel="stylesheet" href="/guides/guides.css"><main class="wrap"><h1>That product is not here</h1><p><a href="/books/">See the free books</a></p></main>`, 404);
     const det = (() => { try { return JSON.parse(p.details || '{}'); } catch { return {}; } })();
     const img = p.cover_media_id ? `/api/squad/media/${p.cover_media_id}/file` : p.image_key ? `/files/${p.image_key}` : (/^https:\/\//.test(det.image || '') ? det.image : null);
     const abs = (u) => (u && u.startsWith('/') ? SITE + u : u);
@@ -74,7 +74,7 @@ export function seoRoutes(app, { library } = {}) {
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#26331F">
 <link rel="stylesheet" href="/guides/guides.css">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script><script defer src="/analytics.js"></script></head>
-<body><header class="top"><a class="logo" href="/"><img src="/favicon.svg" alt="" width="28" height="28">Gorilla Squad</a><a class="btn sm" href="/app/#feed">Browse</a></header>
+<body><header class="top"><a class="logo" href="/"><img src="/favicon.svg" alt="" width="28" height="28">Gorilla Squad</a><a class="btn sm" href="/books/">Free books</a></header>
 <main class="wrap"><div class="prod">
 <div class="cover">${img ? `<img src="${esc(img)}" alt="${esc(p.name)}">` : `<span>${esc(p.name)}</span>`}</div>
 <div><h1>${esc(p.name)}</h1><p class="maker">by ${esc(maker)}${p.seller_handle ? ` · @${esc(p.seller_handle)}` : ''}</p>
@@ -86,7 +86,7 @@ ${isBook ? `<p class="maker">${counts.readers ? `${counts.readers} reader${count
 ${plain ? `<h2>${isBook ? 'About the book' : 'About this'}</h2><p class="desc">${esc(p.description)}</p>` : ''}
 ${opening ? `<h2>Read the opening</h2><div class="desc">${opening.split(/\n{2,}|(?<=[.!?])\s+(?=[A-Z])/).reduce((a, s2) => { const l = a[a.length - 1]; if (l && l.split(' ').length < 90) a[a.length - 1] = l + ' ' + s2; else a.push(s2); return a; }, []).map((x) => `<p>${esc(x)}</p>`).join('')}</div><p><a class="btn" href="/read/${encodeURIComponent(pid)}">Keep reading free</a></p>` : ''}
 ${isBook && det.tags?.length ? `<p class="maker">More free books: ${det.tags.map((t) => `<a href="/books/${library.slugTag(t)}/">${esc(t)}</a>`).join(' · ')}</p>` : ''}
-${isBook ? `<aside class="cta"><h2>Wrote a book?</h2><p>List it free on Gorilla Squad. We put it in front of readers, and you keep most of what they choose to pay.</p><a class="btn" href="/app/#sell">List your book</a></aside>`
+${isBook ? `<aside class="cta"><h2>Wrote a book?</h2><p>List it free on Gorilla Squad. We put it in front of readers, and you keep most of what they choose to pay.</p><a class="btn" href="/app/#list">List your book</a></aside>`
   : `<aside class="cta"><h2>Know people who would love this?</h2><p>Share it with your own link on Gorilla Squad and earn a cut of every sale.</p><a class="btn" href="/app/#signin/feed">Start earning</a></aside>`}
 </main><footer class="foot"><a href="/">Gorilla Squad</a> · <a href="/guides/">Guides</a> · Grow it. Get paid.</footer></body></html>`, 200, { 'cache-control': 'public, max-age=300' });
   });

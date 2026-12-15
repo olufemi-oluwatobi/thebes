@@ -118,6 +118,15 @@ r = await reader.post(`/api/shop/p/${P}/reviews?t=${TOKEN}`, { stars: 5, body: '
 ok('a reader who got it reviews it', r.status === 200, JSON.stringify(r.body));
 ok('the page shows the rating as a Book', /"aggregateRating"/.test((await html(anon, `/p/${P}`)).text));
 
+// ---------- the author's dashboard ----------
+r = await author.get('/api/library/mine');
+const mine = r.products?.find((x) => x.id === P);
+ok('the dashboard shows the book with its numbers', !!mine && mine.status === 'approved' && mine.readers >= 1 && mine.downloads >= 1 && mine.reviews.count === 1, JSON.stringify(r.body).slice(0, 300));
+ok('and what readers paid, less the fee', mine?.donations?.[0]?.yours_cents === 450 && mine.donations[0].count === 1, JSON.stringify(mine?.donations));
+ok('and the clicks from inside the book', (mine?.clicks?.give || 0) >= 1, JSON.stringify(mine?.clicks));
+ok('and the links to share', mine?.links?.page?.endsWith('/p/' + P) && mine.links.reader.endsWith('/read/' + P));
+ok('nobody else sees it', !(await reader.get('/api/library/mine')).products?.some((x) => x.id === P));
+
 // ---------- out of the library ----------  (KEEP=1 leaves the book listed, to look at the screens)
 if (process.env.KEEP) console.log('kept book', P); else ok('the author takes it out and it is gone', (await author.del(`/api/shop/products/${P}/library`)).status === 200 && (await anon.get(`/api/books/${P}`)).status === 404);
 
