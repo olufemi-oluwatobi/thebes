@@ -7,6 +7,7 @@ import { squadRoutes } from './squad-routes.js';
 import { trackingRoutes, trackSweep } from './tracking.js';
 import { shopRoutes, releaseOrders } from './shop-routes.js';
 import { seoRoutes } from './seo-routes.js';
+import { libraryRoutes } from './library-routes.js';
 import { clerkConfig, verifyClerkToken } from './clerk-auth.js';
 import { analyticsConfig, analyticsProxy, track } from './analytics.js';
 
@@ -868,7 +869,9 @@ trackingRoutes(app, { needUser, needAdmin, uid, now, HttpError, track });
 const shop = shopRoutes(app, { needUser, uid, now, HttpError, track });
 squadRoutes(app, { needUser, needAdmin, fail, uid, now, json, HttpError, track, orderEvent: shop.orderEvent });
 
-seoRoutes(app);
+// the free library: books listed free, the reader, stamped downloads, tracked clicks, collections (see src/library-routes.js)
+const library = libraryRoutes(app, { needUser, needAdmin, uid, now, HttpError, track });
+seoRoutes(app, { library });
 
 app.all('/api/*', (c) => fail(c, 404, 'no such endpoint'));
 

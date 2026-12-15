@@ -1438,7 +1438,7 @@ export function squadRoutes(app, h) {
     if (c.env.PAYMENTS_MODE !== 'fake') no(404, 'not found', 'not_found');
     const kind = (await c.req.parseBody()).kind === 'paid' ? 'paid' : 'expired', id = c.req.param('id');
     const tp = await DB(c).prepare('SELECT * FROM topups WHERE id = ?').bind(id).first();
-    if (!tp && h.orderEvent) { const o = await h.orderEvent(c, { kind, topup_id: id }); if (o) return c.redirect(`/app/#p/${o.product_id}${kind === 'paid' ? '/paid-' + id : ''}`); }
+    if (!tp && h.orderEvent) { const o = await h.orderEvent(c, { kind, topup_id: id }); if (o) return c.redirect(`/app/#p/${o.product_id}${kind === 'paid' ? (o.kind === 'donation' ? '/thanks-' : '/paid-') + id : ''}`); }
     if (!tp) no(404, 'no such top-up', 'not_found');
     if (kind === 'paid') await creditTopup(c, tp, null);
     else await DB(c).prepare(`UPDATE topups SET status = 'cancelled', decided_at = ? WHERE id = ? AND status = 'pending'`).bind(now(), id).run();

@@ -14,7 +14,7 @@ type Act = (path: string, body?: object, msg?: string) => Promise<unknown>;
 type Tone = 'neutral' | 'good' | 'warn' | 'bad' | 'dark';
 
 /* #admin: the Gorilla Squad console. Overview, the queues only the team works, and every table with its actions. */
-const SECTIONS: [string, string][] = [['overview', 'Overview'], ['queues', 'Queues'], ['tracking', 'Tracking'], ['checks', 'Proof checks'], ['links', 'Links'], ['clicks', 'Clicks'], ['sales', 'Sales'], ['stores', 'Stores'],
+const SECTIONS: [string, string][] = [['overview', 'Overview'], ['queues', 'Queues'], ['library', 'Library'], ['tracking', 'Tracking'], ['checks', 'Proof checks'], ['links', 'Links'], ['clicks', 'Clicks'], ['sales', 'Sales'], ['stores', 'Stores'],
   ['users', 'Users'], ['offers', 'Offers'], ['socials', 'Socials'], ['deals', 'Deals'], ['transactions', 'Transactions']];
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + 'm ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : day(t); };
 const until = (t: number) => { const m = Math.round((t - Date.now()) / 60000); return m <= 0 ? 'due now' : m < 60 ? 'in ' + m + 'm' : 'in ' + Math.round(m / 60) + 'h'; };
@@ -38,6 +38,7 @@ export default function Admin() {
         <Tabs value={sec} onChange={setSec} items={SECTIONS} />
         {sec === 'overview' && <Overview go={setSec} />}
         {sec === 'queues' && <Queues act={act} />}
+        {sec === 'library' && <LibraryQueue act={act} />}
         {sec === 'tracking' && <Tracking go={setSec} act={act} />}
         {sec === 'checks' && <Table name="checks" filters={[['timed', 'Timed (24h)'], ['', 'All'], ['waiting', 'Waiting for the seller'], ['auto', 'Paid automatically'], ['tracked', 'Tracked'], ['rejected', 'Rejected']]}
           head={['Proof', 'Creator', 'Money', '']} row={(r, reload) => [<><b className="block [overflow-wrap:anywhere]">{r.kind}{r.platform ? ' · ' + platName(r.platform) + ' @' + r.handle : ''}</b><span className="block [overflow-wrap:anywhere] text-caption text-ink-soft">{r.offer} · {ago(r.created_at)}</span>
@@ -276,6 +277,46 @@ function Tracking({ go: to, act }: { go: (s: string) => void; act: Act }) {
             <span className="flex gap-1"><Tag>{x.total} visits</Tag><Tag tone="good">{x.real} counted</Tag><Tag tone="warn">{x.bots} robots</Tag></span></li>))}</ul>
           : <p className="text-small text-ink-soft">Nothing odd this week.</p>}
       </Card>
+    </div>
+  );
+}
+
+/** the free library: books waiting for review (read them in the reader first), approved ones, rejected ones; set a sponsor */
+type LibItem = { id: string; name: string; author: string | null; tags: string[]; goodreads_url: string | null; sponsor: { name: string; url: string; line?: string } | null; status: string; note: string | null;
+  licence: { version: string; at: number }; pwyw: boolean; suggest_cents: number | null; currency: string; seller: { name: string; email: string }; updated_at: number; read_url: string };
+function LibraryQueue({ act }: { act: Act }) {
+  const [status, setStatus] = useState('pending'), [items, setItems] = useState<LibItem[] | null>(null), [sp, setSp] = useState<LibItem | null>(null), [f, setF] = useState({ name: '', url: '', line: '' });
+  const load = () => { setItems(null); api<{ items: LibItem[] }>(`/admin/library?status=${status}`).then(r => setItems(r.items)).catch(() => setItems([])); };
+  useEffect(load, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openSponsor = (x: LibItem) => { setSp(x); setF({ name: x.sponsor?.name || '', url: x.sponsor?.url || '', line: x.sponsor?.line || '' }); };
+  return (
+    <div className="flex flex-col gap-4">
+      <Segmented value={status} onChange={setStatus} items={[['pending', 'Waiting'], ['approved', 'Live'], ['rejected', 'Rejected']]} />
+      {!items ? <Spin /> : !items.length ? <Empty icon={<Ic.Shield />} title="Nothing here" text={status === 'pending' ? 'No books are waiting for review.' : 'None yet.'} /> : items.map(x => (
+        <Card key={x.id}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <b className="block text-[17px] [overflow-wrap:anywhere]">{x.name}</b>
+              <span className="block text-small text-ink-soft">{x.author || 'No author'} · listed by {x.seller.name} ({x.seller.email}) · {ago(x.updated_at)}</span>
+              <span className="mt-2 flex flex-wrap gap-1">{x.tags.map(t => <Tag key={t}>{t}</Tag>)}{x.pwyw && <Tag tone="good">Pay what you want{x.suggest_cents ? ' · ' + amt(x.suggest_cents, x.currency) : ''}</Tag>}{x.sponsor && <Tag tone="dark">Sponsor: {x.sponsor.name}</Tag>}</span>
+              <span className="mt-2 block text-caption text-ink-faint">Licence {x.licence.version} accepted {x.licence.at ? day(x.licence.at) : '—'}{x.note ? ' · ' + x.note : ''}</span>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <a href={x.read_url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-full border border-cream-300 px-3.5 text-[13px] font-semibold">Read it</a>
+              <Button size="sm" tone="secondary" onClick={() => openSponsor(x)}>Sponsor</Button>
+              {x.status !== 'approved' && <Button size="sm" onClick={async () => (await act(`/admin/library/${x.id}`, { action: 'approve' }, 'Approved: it is live')) && load()}>Approve</Button>}
+              {x.status !== 'rejected' && <Button size="sm" tone="danger" onClick={async () => { const note = prompt('Why is it not accepted? The author sees this.'); if (note && await act(`/admin/library/${x.id}`, { action: 'reject', note }, 'Rejected')) load(); }}>Reject</Button>}
+            </div>
+          </div>
+        </Card>))}
+      <Sheet open={!!sp} onClose={() => setSp(null)} title="Sponsor" sub="Shown on the front page of every download and in the reader. Leave the name empty to remove it.">
+        <div className="flex flex-col gap-3">
+          <Input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="Sponsor name" />
+          <Input value={f.url} onChange={e => setF({ ...f, url: e.target.value })} placeholder="https://" />
+          <Input value={f.line} onChange={e => setF({ ...f, line: e.target.value })} placeholder="One line about them" />
+          <Button onClick={async () => { if (!sp) return; if (await act(`/admin/library/${sp.id}`, { action: 'sponsor', sponsor: f.name.trim() ? f : null }, 'Saved')) { setSp(null); load(); } }}>Save</Button>
+        </div>
+      </Sheet>
     </div>
   );
 }

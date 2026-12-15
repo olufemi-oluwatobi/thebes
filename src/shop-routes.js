@@ -2,6 +2,8 @@
 // link revealed after purchase; we take the payment, deliver it, and credit the sale to the marketer whose link brought the buyer.
 // Money reaches wallets once the refund window has passed (releaseOrders, run by the cron and on reads).
 import { provider } from './payments.js';
+import { stampPages, stampEpub, stampPdf } from './book.js';
+import { libraryVisible } from './library-routes.js';
 
 const DAY = 86400_000;
 export const REFUND_DAYS = 7;
@@ -116,12 +118,16 @@ export function shopRoutes(app, { needUser, uid, now, HttpError, track }) {
     const g = owner ? null : await grantFor(c, pid);
     const owned = owner || !!g;
     const kept = all.filter((f) => !PUBLIC_ROLES.includes(f.role));
+    // a free-library book: its author, how many read and downloaded it, and where to read it
+    const lib = p.library_status ? await DB(c).prepare(`SELECT (SELECT COUNT(*) FROM book_reads WHERE product_id = ?) readers, (SELECT COUNT(*) FROM access_grants WHERE product_id = ?) downloads`).bind(pid, pid).first() : null;
     return {
       id: p.id, name: p.name, description: p.description, image: p.cover_media_id ? '/api/squad/media/' + p.cover_media_id + '/file' : p.image_key ? '/files/' + p.image_key : (/^https:\/\//.test(det.image || '') ? det.image : null), kind: det.kind || null, hosted: !!p.hosted, price_cents: p.price_cents, currency: p.currency, youtube_id: p.youtube_id,
       maker: { name: p.company_name || p.seller_name || 'Seller', handle: p.seller_handle || null, verified: !!p.co_verified },
       samples: pub.map((f) => fileOut(f, (x) => `/api/shop/p/${pid}/sample/${x.id}`)),
       includes: { files: kept.filter((f) => f.role === 'deliverable').length, tracks: kept.filter((f) => f.role === 'track').length, videos: kept.filter((f) => f.role === 'video' || f.role === 'lesson').length, link: !!p.access_url },
       owned, token: g?.token || null,
+      ...(lib ? { library: { status: p.library_status, note: owner ? p.library_note : undefined, author: det.author || null, goodreads_url: det.goodreads_url || null, tags: det.tags || [], pwyw: !!p.pwyw, suggest_cents: p.suggest_cents,
+        readers: lib.readers, downloads: lib.downloads, read_url: `/read/${pid}`, licence_at: owner ? p.licence_at : undefined } } : {}),
       ...(owned ? { files: kept.map((f) => fileOut(f, (x) => `/api/shop/p/${pid}/file/${x.id}${g ? '?t=' + g.token : ''}`)), access_url: p.access_url } : {}),
       ...(owner ? { all_files: all.map((f) => fileOut(f)) } : {}),
     };
@@ -130,7 +136,7 @@ export function shopRoutes(app, { needUser, uid, now, HttpError, track }) {
     const pid = c.req.param('id');
     const row = await DB(c).prepare('SELECT p.*, s.user_id su, s.is_blocked sb, s.is_deleted sd FROM products p JOIN sellers s ON s.id = p.seller_id WHERE p.id = ?').bind(pid).first();
     const u = c.get('user'), owner = !!u && row?.su === u.id;
-    if (!row || row.is_deleted || (!owner && (row.is_blocked || row.is_flagged || row.sb || row.sd))) no(404, 'no such product', 'not_found');
+    if (!row || row.is_deleted || (!owner && (row.is_blocked || row.is_flagged || row.sb || row.sd || (row.library_status && row.library_status !== 'approved')))) no(404, 'no such product', 'not_found');
     return c.json({ product: await shopOf(c, pid, owner) });
   });
 
@@ -162,6 +168,21 @@ export function shopRoutes(app, { needUser, uid, now, HttpError, track }) {
     const f = await DB(c).prepare('SELECT * FROM product_files WHERE id = ? AND product_id = ?').bind(c.req.param('fid'), pid).first();
     if (!f) no(404, 'no such file', 'not_found');
     if (g && !c.req.header('range')) track(c, g.user_id || 'buyer:' + g.id, 'file opened', { product_id: pid, role: f.role, $process_person_profile: !!g.user_id });
+    // a free-library book: the EPUB or PDF with the sponsor, "pay what you want" and review pages, each link tied to this copy
+    if (f.role === 'deliverable' && /^application\/(epub\+zip|pdf)$/.test(f.mime) && f.size <= 40 * 1048576 && !c.req.header('range')) {
+      const p = await DB(c).prepare('SELECT name, details, library_status, pwyw FROM products WHERE id = ?').bind(pid).first();
+      if (p?.library_status === 'approved') {
+        const d = (() => { try { return JSON.parse(p.details || '{}'); } catch { return {}; } })();
+        const base = c.env.APP_URL ? new URL(c.env.APP_URL).origin : new URL(c.req.url).origin;
+        const pages = stampPages({ title: p.name, author: d.author, base, pid, gid: g?.id || null, sponsor: d.sponsor, pwyw: !!p.pwyw });
+        const obj = await c.env.BUCKET.get(f.r2_key); if (!obj) no(404, 'file missing', 'not_found');
+        try {
+          const raw = new Uint8Array(await obj.arrayBuffer()), out = f.mime === 'application/pdf' ? await stampPdf(raw, pages) : stampEpub(raw, pages);
+          return new Response(out, { headers: { 'content-type': f.mime, 'cache-control': 'private, no-store', 'content-length': String(out.length),
+            'content-disposition': `${c.req.query('download') === '1' ? 'attachment' : 'inline'}; filename="${f.name.replace(/"/g, '')}"` } });
+        } catch (e) { console.log('stamp', pid, f.id, e.message); }   // a file we cannot stamp is sent as it is
+      }
+    }
     return stream(c, f, c.req.query('download') === '1');
   });
 
@@ -192,16 +213,16 @@ export function shopRoutes(app, { needUser, uid, now, HttpError, track }) {
     const t = now();
     const res = await DB(c).batch([
       DB(c).prepare(`UPDATE orders SET status = 'paid', paid_at = ?, refund_until = ?, updated_at = ? WHERE id = ? AND status = 'pending'`).bind(t, t + REFUND_DAYS * DAY, t, o.id),
-      DB(c).prepare(`INSERT INTO access_grants (id, order_id, product_id, email, user_id, token, created_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM access_grants WHERE order_id = ?)`)
-        .bind(uid('ag'), o.id, o.product_id, o.buyer_email, o.buyer_user_id, rand(), t, o.id)]);
+      ...(o.kind === 'donation' ? [] : [DB(c).prepare(`INSERT INTO access_grants (id, order_id, product_id, email, user_id, token, created_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM access_grants WHERE order_id = ?)`)
+        .bind(uid('ag'), o.id, o.product_id, o.buyer_email, o.buyer_user_id, rand(), t, o.id)])]);
     if (!res[0]?.meta?.changes) return;
-    track(c, o.buyer_user_id || 'buyer:' + o.id, 'order paid', { order_id: o.id, product_id: o.product_id, currency: o.currency, amount: o.amount_cents / 100, revenue: o.fee_cents / 100, has_ref: !!o.relationship_id, $process_person_profile: !!o.buyer_user_id });
+    track(c, o.buyer_user_id || 'buyer:' + o.id, o.kind === 'donation' ? 'donation paid' : 'order paid', { order_id: o.id, product_id: o.product_id, currency: o.currency, amount: o.amount_cents / 100, revenue: o.fee_cents / 100, has_ref: !!o.relationship_id, $process_person_profile: !!o.buyer_user_id });
   }
 
   app.post('/api/shop/p/:id/checkout', async (c) => {
     const pid = c.req.param('id'), b = await body(c), u = c.get('user'), t = now();
     const p = await DB(c).prepare('SELECT p.*, s.user_id seller_user_id FROM products p JOIN sellers s ON s.id = p.seller_id WHERE p.id = ? AND p.is_deleted = 0 AND p.is_blocked = 0 AND s.is_blocked = 0').bind(pid).first();
-    if (!p || !p.hosted || p.price_cents == null) no(404, 'this product is not for sale here', 'not_found');
+    if (!p || !p.hosted || p.price_cents == null || (p.library_status && p.library_status !== 'approved')) no(404, 'this product is not for sale here', 'not_found');
     const email = String(u?.email || b.email || '').trim().toLowerCase();
     if (!EMAIL.test(email)) no(400, 'enter your email so we can send you what you buy', 'invalid');
     if (u && u.id === p.seller_user_id) no(400, 'this is your own product', 'own_product');
@@ -222,11 +243,33 @@ export function shopRoutes(app, { needUser, uid, now, HttpError, track }) {
     await DB(c).prepare('UPDATE orders SET provider = ?, provider_ref = ?, checkout_url = ? WHERE id = ?').bind(c.env.PAYMENTS_MODE, co.ref, co.url, id).run();
     return c.json({ order_id: id, checkout_url: co.url });
   });
+  // pay what you want: a free-library book's readers pay any amount from the minimum; it opens nothing (the book is free)
+  const MIN_GIFT = { USD: 100, NGN: 50000 };
+  app.post('/api/shop/p/:id/give', async (c) => {
+    const pid = c.req.param('id'), b = await body(c), u = c.get('user'), t = now();
+    const p = await DB(c).prepare(`SELECT p.*, s.user_id seller_user_id FROM products p JOIN sellers s ON s.id = p.seller_id WHERE p.id = ? AND p.is_deleted = 0 AND p.is_blocked = 0 AND s.is_blocked = 0 AND p.pwyw = 1 AND p.library_status = 'approved'`).bind(pid).first();
+    if (!p) no(404, 'this book does not take payments', 'not_found');
+    const cur = String(b.currency || p.currency || 'USD').toUpperCase(); if (!SHOP_CURRENCIES.includes(cur)) no(400, `currency is one of: ${SHOP_CURRENCIES.join(', ')}`, 'invalid');
+    const amount = Math.round(Number(b.amount_cents));
+    if (!(amount >= MIN_GIFT[cur]) || amount > 100_000_000) no(400, `the smallest amount is ${(MIN_GIFT[cur] / 100).toLocaleString('en')} ${cur}`, 'invalid');
+    const email = String(u?.email || b.email || '').trim().toLowerCase(); if (!EMAIL.test(email)) no(400, 'enter your email for the receipt', 'invalid');
+    if (u && u.id === p.seller_user_id) no(400, 'this is your own book', 'own_product');
+    const s = split(c.env, amount, null), id = uid('or');
+    await DB(c).prepare(`INSERT INTO orders (id, product_id, seller_user_id, buyer_user_id, buyer_email, amount_cents, currency, kind, commission_cents, fee_cents, seller_cents, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'donation', 0, ?, ?, ?, ?)`).bind(id, pid, p.seller_user_id, u?.id || null, email, amount, cur, s.fee, s.seller, t, t).run();
+    track(c, u?.id || 'buyer:' + id, 'donation started', { product_id: pid, currency: cur, amount: amount / 100, $process_person_profile: !!u });
+    const pv = provider(c.env); if (!pv) no(503, 'card payments are not set up yet', 'payments_off');
+    const base = c.env.APP_URL ? new URL(c.env.APP_URL).origin : new URL(c.req.url).origin;
+    const co = await pv.checkout(c.env, { id, currency: cur, amount_cents: amount, email, title: `Pay what you want: ${p.name}`, success_url: `${base}/app/#p/${pid}/thanks-${id}`, cancel_url: `${base}/app/#p/${pid}` });
+    await DB(c).prepare('UPDATE orders SET provider = ?, provider_ref = ?, checkout_url = ? WHERE id = ?').bind(c.env.PAYMENTS_MODE, co.ref, co.url, id).run();
+    return c.json({ order_id: id, checkout_url: co.url });
+  });
+
   // the buyer polls this after paying; whoever holds the order id (a long random id) gets its access token once paid
   app.get('/api/shop/orders/:id', async (c) => {
     const o = await DB(c).prepare('SELECT o.*, g.token FROM orders o LEFT JOIN access_grants g ON g.order_id = o.id WHERE o.id = ?').bind(c.req.param('id')).first();
     if (!o) no(404, 'no such order', 'not_found');
-    return c.json({ order: { id: o.id, product_id: o.product_id, status: o.status, amount_cents: o.amount_cents, currency: o.currency, token: o.status === 'paid' ? o.token : null } });
+    return c.json({ order: { id: o.id, product_id: o.product_id, kind: o.kind, status: o.status, amount_cents: o.amount_cents, currency: o.currency, token: o.status === 'paid' ? o.token : null } });
   });
 
   // called by the payment webhook (and the local stand-in checkout) for an id that is not a wallet top-up
